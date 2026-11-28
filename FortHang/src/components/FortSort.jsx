@@ -477,10 +477,18 @@ function RollResult({
   onReroll = null,
   rerollsLeft = 0,
   dieMs = 2000,
+  onWinnerShown = null,
 }) {
   const steps = useMemo(() => revealOrder(roll), [roll]);
   const [shown, setShown] = useState(0);
   const finished = shown >= steps.length;
+  const winnerShownRef = useRef(false);
+
+  useEffect(() => {
+    if (!finished || winnerShownRef.current) return;
+    winnerShownRef.current = true;
+    onWinnerShown?.();
+  }, [finished, onWinnerShown]);
 
   useEffect(() => {
     if (finished) return undefined;
@@ -1130,9 +1138,11 @@ export default function FortSort({
   onEconomyChange,
   skinLevels = {},
   onSkinLevelsChange,
+  onHoldAchievements = null,
   onBack,
 }) {
   const sidekickBetting = hasAchievement('sidekicks-50');
+  useEffect(() => () => onHoldAchievements?.(false), [onHoldAchievements]);
   const sidekickField = useMemo(() => {
     if (!sidekickBetting) return [];
     const owned = new Set(economy.ownedSidekickIds || []);
@@ -1597,6 +1607,7 @@ export default function FortSort({
     );
     if (!step) return;
     setWatchPending(null);
+    onHoldAchievements?.(true);
     applySimResult(
       {
         history: [...tournament.history, [step.matchId, step.winnerSlot]],
@@ -1691,11 +1702,13 @@ export default function FortSort({
     );
     if (levelState !== skinLevels) onSkinLevelsChange?.(levelState);
     if (!step) {
+      onHoldAchievements?.(false);
       if (economyState !== economy) onEconomyChange(economyState);
       setTournament(base);
       persistTournament(base);
       return;
     }
+    onHoldAchievements?.(true);
     applySimResult(
       {
         history: [...base.history, [step.matchId, step.winnerSlot]],
@@ -2472,6 +2485,7 @@ export default function FortSort({
               !archiveReadOnly && getMatchRerolls(economy) > 0 ? rerollCurrentMatch : null
             }
             rerollsLeft={Math.max(0, getMatchRerolls(economy) - (tournament.rerollsUsed ?? 0))}
+            onWinnerShown={() => onHoldAchievements?.(false)}
             onNext={() => {
               setMatchView('vs');
               setWatchPending(peekWatchKind());

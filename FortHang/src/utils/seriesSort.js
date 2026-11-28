@@ -1996,6 +1996,12 @@ function isSportsOutfit(outfit) {
   return false;
 }
 
+export function isGamingLegendOutfit(outfit) {
+  if (!outfit) return false;
+  if (GAMING_LEGENDS_OUTFIT_NAMES.has(outfit.name)) return true;
+  return String(outfit.series ?? '').toLowerCase().includes('gaming legends');
+}
+
 export function getCatalogueSeriesKey(outfit) {
   if (ANIME_OUTFIT_NAMES.has(outfit.name)) return 'anime-legends';
   if (CARTOON_OUTFIT_NAMES.has(outfit.name)) return 'cartoon';

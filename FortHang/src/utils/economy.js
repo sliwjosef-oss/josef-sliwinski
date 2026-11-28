@@ -4,6 +4,8 @@ import { addEarnedWeebucks } from './achievementStore';
 const STORAGE_KEY = 'fort-hang-economy-v1';
 
 export const DAILY_GUESS_BASE = 50;
+/** One free hangman attempt is added this often, up to the cap. */
+export const GUESS_REGEN_MS = 25 * 60 * 1000;
 export const GUESS_PACKS = [
   { id: 'guess-5', amount: 5, cost: 100 },
   { id: 'guess-50', amount: 50, cost: 500 },
@@ -715,7 +717,7 @@ function read() {
           .map((id) => (id === 'between-the-rows' ? 'season-ends-tonight' : id))
           .filter((id) => typeof id === 'string' && MUSIC_SHOP_IDS.includes(id))
       : [],
-      daily: normalizeDaily(parsed.daily),
+      daily: normalizeDaily(parsed.daily, normalizeUnlocks(parsed.unlocks).dailyGuessBase),
       dailyBetRuns: normalizeDailyBetRuns(parsed.dailyBetRuns),
       dailyTrailRuns: normalizeDailyTrailRuns(parsed.dailyTrailRuns),
       dailyLogin: normalizeDailyLogin(parsed.dailyLogin),
@@ -739,7 +741,7 @@ function defaultEconomy() {
     points: 0,
     ownedSidekickIds: [],
     ownedMusicIds: [],
-    daily: { dayKey: guessDayKey(), used: 0, bonus: 0 },
+    daily: { stock: DAILY_GUESS_BASE, updatedAt: Date.now() },
     dailyBetRuns: { dayKey: guessDayKey(), used: 0 },
     dailyTrailRuns: { dayKey: guessDayKey(), used: 0 },
     dailyLogin: { dayKey: guessDayKey(), claimed: false },
@@ -751,9 +753,10 @@ function defaultEconomy() {
 }
 
 function withFreshMeta(economy) {
+  const unlocks = normalizeUnlocks(economy.unlocks);
   return {
     ...economy,
-    daily: normalizeDaily(economy.daily),
+    daily: normalizeDaily(economy.daily, unlocks.dailyGuessBase),
     dailyBetRuns: normalizeDailyBetRuns(economy.dailyBetRuns),
     dailyTrailRuns: normalizeDailyTrailRuns(economy.dailyTrailRuns),
     dailyLogin: normalizeDailyLogin(economy.dailyLogin),
@@ -972,16 +975,36 @@ export function buyShopUnlock(unlockId, economy = loadEconomy()) {
   return { ok: true, economy: write(state) };
 }
 
-function normalizeDaily(daily) {
-  const dayKey = guessDayKey();
-  if (!daily || daily.dayKey !== dayKey) {
-    return { dayKey, used: 0, bonus: 0 };
-  }
+function reconcileGuessStock(daily, cap, now) {
+  const stock = Math.max(0, Number(daily.stock) || 0);
+  const updatedAt = Number(daily.updatedAt) || now;
+  if (stock >= cap) return { stock, updatedAt };
+  const elapsed = Math.max(0, now - updatedAt);
+  const gained = Math.floor(elapsed / GUESS_REGEN_MS);
+  if (gained <= 0) return { stock, updatedAt };
+  const nextStock = Math.min(cap, stock + gained);
   return {
-    dayKey,
-    used: Math.max(0, Number(daily.used) || 0),
-    bonus: Math.max(0, Number(daily.bonus) || 0),
+    stock: nextStock,
+    updatedAt: nextStock >= cap ? now : updatedAt + gained * GUESS_REGEN_MS,
   };
+}
+
+function applyDaily(economy, now = Date.now()) {
+  return normalizeDaily(economy?.daily, normalizeUnlocks(economy?.unlocks).dailyGuessBase, now);
+}
+
+function normalizeDaily(daily, cap = DAILY_GUESS_BASE, now = Date.now()) {
+  const limit = Math.max(1, Number(cap) || DAILY_GUESS_BASE);
+  if (daily && Number.isFinite(Number(daily.stock)) && daily.updatedAt != null) {
+    return reconcileGuessStock(
+      { stock: Number(daily.stock), updatedAt: Number(daily.updatedAt) },
+      limit,
+      now,
+    );
+  }
+  const bonus = Math.max(0, Number(daily?.bonus) || 0);
+  const used = Math.max(0, Number(daily?.used) || 0);
+  return reconcileGuessStock({ stock: Math.max(0, limit + bonus - used), updatedAt: now }, limit, now);
 }
 
 function normalizeDailyBetRuns(dailyBetRuns) {
@@ -1122,6 +1145,24 @@ export function getMsUntilGuessReset(date = new Date()) {
   return Math.max(0, getNextGuessResetAt(date).getTime() - date.getTime());
 }
 
+/** Milliseconds until the next free hangman attempt. 0 when the bank is already at the cap. */
+export function getMsUntilNextGuess(economy = loadEconomy(), now = Date.now()) {
+  const state = withFreshMeta(economy);
+  if (state.daily.stock >= state.unlocks.dailyGuessBase) return 0;
+  const updatedAt = Number(state.daily.updatedAt) || now;
+  const elapsed = Math.max(0, now - updatedAt);
+  return GUESS_REGEN_MS - (elapsed % GUESS_REGEN_MS);
+}
+
+/** Persist any attempts that finished regenerating while the game was open. */
+export function refreshGuessStock(economy = loadEconomy()) {
+  const state = withFreshMeta(economy);
+  const previous = economy?.daily || {};
+  const changed = state.daily.stock !== previous.stock || state.daily.updatedAt !== previous.updatedAt;
+  if (!changed) return { economy: state, changed: false };
+  return { economy: write(state), changed: true };
+}
+
 export function formatCountdown(ms) {
   const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
   const hours = Math.floor(totalSeconds / 3600);
@@ -1132,7 +1173,7 @@ export function formatCountdown(ms) {
 
 export function loadEconomy() {
   const state = read();
-  state.daily = normalizeDaily(state.daily);
+  state.daily = normalizeDaily(state.daily, normalizeUnlocks(state.unlocks).dailyGuessBase);
   state.dailyBetRuns = normalizeDailyBetRuns(state.dailyBetRuns);
   state.dailyTrailRuns = normalizeDailyTrailRuns(state.dailyTrailRuns);
   state.dailyLogin = normalizeDailyLogin(state.dailyLogin);
@@ -1188,12 +1229,7 @@ export function spendBettingRun(economy = loadEconomy()) {
 }
 
 export function getDailyGuessLimit(economy = loadEconomy()) {
-  const fresh = {
-    ...economy,
-    daily: normalizeDaily(economy.daily),
-    unlocks: normalizeUnlocks(economy.unlocks),
-  };
-  return fresh.unlocks.dailyGuessBase + fresh.daily.bonus;
+  return normalizeUnlocks(economy.unlocks).dailyGuessBase;
 }
 
 export function setDailyGuessBase(base, economy = loadEconomy()) {
@@ -1214,8 +1250,7 @@ export function grantSidekickById(id, economy = loadEconomy()) {
 }
 
 export function getDailyGuessesRemaining(economy = loadEconomy()) {
-  const fresh = { ...economy, daily: normalizeDaily(economy.daily) };
-  return Math.max(0, getDailyGuessLimit(fresh) - fresh.daily.used);
+  return withFreshMeta(economy).daily.stock;
 }
 
 export function canSpendGuess(economy = loadEconomy()) {
@@ -1223,13 +1258,13 @@ export function canSpendGuess(economy = loadEconomy()) {
 }
 
 export function spendGuess(economy = loadEconomy()) {
-  const state = {
-    ...economy,
-    daily: normalizeDaily(economy.daily),
-    weeklyBets: normalizeWeekly(economy.weeklyBets),
+  const state = withFreshMeta(economy);
+  if (state.daily.stock <= 0) return { ok: false, economy: state };
+  const wasFull = state.daily.stock >= state.unlocks.dailyGuessBase;
+  state.daily = {
+    stock: state.daily.stock - 1,
+    updatedAt: wasFull ? Date.now() : state.daily.updatedAt,
   };
-  if (state.daily.used >= getDailyGuessLimit(state)) return { ok: false, economy: state };
-  state.daily = { ...state.daily, used: state.daily.used + 1 };
   return { ok: true, economy: write(state) };
 }
 
@@ -1237,7 +1272,7 @@ export function addPoints(amount, economy = loadEconomy()) {
   const state = {
     ...economy,
     points: Math.max(0, (Number(economy.points) || 0) + amount),
-    daily: normalizeDaily(economy.daily),
+    daily: applyDaily(economy),
     weeklyBets: normalizeWeekly(economy.weeklyBets),
     unlocks: normalizeUnlocks(economy.unlocks),
   };
@@ -1328,11 +1363,7 @@ export function isShopUnlockAvailable(unlockId, economy = loadEconomy()) {
 }
 
 export function buyGuessPack(economy = loadEconomy(), pack = GUESS_PACKS[0]) {
-  const state = {
-    ...economy,
-    daily: normalizeDaily(economy.daily),
-    weeklyBets: normalizeWeekly(economy.weeklyBets),
-  };
+  const state = withFreshMeta(economy);
   const cost = Number(pack?.cost) || 0;
   const amount = Number(pack?.amount) || 0;
   if (!cost || !amount) {
@@ -1342,7 +1373,7 @@ export function buyGuessPack(economy = loadEconomy(), pack = GUESS_PACKS[0]) {
     return { ok: false, reason: `Need ${cost} weebucks.`, economy: state };
   }
   state.points -= cost;
-  state.daily = { ...state.daily, bonus: state.daily.bonus + amount };
+  state.daily = { stock: state.daily.stock + amount, updatedAt: state.daily.updatedAt };
   return { ok: true, economy: write(state), amount };
 }
 
@@ -1416,7 +1447,7 @@ export function rollRandomSidekick(sidekicks, economy = loadEconomy(), options =
   const state = {
     ...economy,
     ownedSidekickIds: [...(economy.ownedSidekickIds || [])],
-    daily: normalizeDaily(economy.daily),
+    daily: applyDaily(economy),
     weeklyBets: normalizeWeekly(economy.weeklyBets),
   };
   if (!sidekicks.length) {
@@ -1500,7 +1531,7 @@ export function isBetSkinLocked(skinId, economy = loadEconomy()) {
 export function lockBetSkins(skinIds, economy = loadEconomy()) {
   const state = {
     ...economy,
-    daily: normalizeDaily(economy.daily),
+    daily: applyDaily(economy),
     weeklyBets: normalizeWeekly(economy.weeklyBets),
   };
   const used = new Set(state.weeklyBets.usedIds);
@@ -1515,7 +1546,7 @@ export function lockBetSkins(skinIds, economy = loadEconomy()) {
 export function unlockBetSkins(skinIds, economy = loadEconomy()) {
   const state = {
     ...economy,
-    daily: normalizeDaily(economy.daily),
+    daily: applyDaily(economy),
     weeklyBets: normalizeWeekly(economy.weeklyBets),
   };
   const drop = new Set(skinIds);

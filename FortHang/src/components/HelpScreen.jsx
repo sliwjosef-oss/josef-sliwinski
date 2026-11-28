@@ -66,9 +66,10 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
       <section id="help-skins" className="help-section">
         <h2>Collecting skins</h2>
         <p>
-          FortHang is hangman with Fortnite outfit names. Each round spends one skin attempt. You get{' '}
-          {DAILY_GUESS_BASE} free attempts per day (resets at 6:00 AM Central Time). Achievements can
-          raise that cap to 60, 70, or 80. Wins and losses both use an attempt.
+          FortHang is hangman with Fortnite outfit names. Each round spends one skin attempt. You gain
+          1 attempt every 25 minutes, and unused attempts bank up to {DAILY_GUESS_BASE}. Achievements
+          can raise that cap to 60, 70, or 80. Shop packs add attempts immediately, even past the cap.
+          Wins and losses both use an attempt.
         </p>
         <p>
           Guess letters before Peely is fully bananated. Season and flavor hints appear while you play.
@@ -98,7 +99,7 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           Weebucks are the FortHang currency. Earn them mainly in Betting when your bet skins win
           matches. Extra sources include tournament-win bonuses and the catalogue-complete reward.
           Opening the game also grants a daily login bonus of {DAILY_LOGIN_BONUS} weebucks once per
-          day (same 6:00 AM Central Time reset as hangman attempts).
+          day (resets at 6:00 AM Central Time).
         </p>
         <p>
           <strong>Battle Bus Trail</strong> also pays weebucks at the end of a ranked run:{' '}
@@ -117,8 +118,8 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
         <p>The Shop has five kinds of purchases:</p>
         <ul>
           <li>
-            <strong>Skin attempt packs</strong> — add hangman attempts for today (they stack until the
-            6:00 AM Central Time reset).
+            <strong>Skin attempt packs</strong> — add hangman attempts immediately. Free attempts still
+            refill by 1 every 25 minutes up to your cap.
           </li>
           <li>
             <strong>Sidekick rolls</strong> — random sidekick pulls, including rares and ultra-rares.
@@ -181,17 +182,18 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
         <p>Dice counts, before any bet bonus:</p>
         <ul>
           <li>
-            <strong>1</strong> — Other, General Collaborations, Sports
+            <strong>1</strong> — Other, General Collaborations, Sports, and OG Soldiers
           </li>
           <li>
-            <strong>2</strong> — default
+            <strong>2</strong> — default, including the other catalogue groups
           </li>
           <li>
-            <strong>3</strong> — DC, Icon, Other Collab Skins, Marvel, Gaming Legends, Star Wars; also{' '}
+            <strong>3</strong> — DC, Icon, Other Collab Skins, Marvel, and Star Wars; also{' '}
             {[...THREE_STAR_NAMES].join(', ')}
           </li>
           <li>
-            <strong>4</strong> — TV Legends, WWE Legends, Anime Legends, and Cartoon Legends
+            <strong>4</strong> — TV Legends, WWE Legends, Anime Legends, Cartoon Legends, and Gaming
+            Legends (4 is the minimum for a Gaming Legends skin)
           </li>
           <li>
             <strong>5</strong> — star skins: {[...FIVE_STAR_NAMES].join(', ')}
@@ -502,7 +504,7 @@ function DeleteAllDataConfirm({ onConfirm, onCancel }) {
         <h2 id="delete-all-data-title">Are you sure?</h2>
         <p>
           This permanently deletes everything: discovered skins, weebucks, shop unlocks, sidekicks,
-          achievements, skin levels, Betting saves, and resets daily hangman attempts and betting runs.
+          achievements, skin levels, Betting saves, and resets hangman attempts and daily betting runs.
         </p>
         <div className="modal-actions">
           <button type="button" className="secondary-button" onClick={onCancel}>

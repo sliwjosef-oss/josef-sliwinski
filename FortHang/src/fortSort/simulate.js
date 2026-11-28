@@ -1,4 +1,4 @@
-import { getCatalogueSeriesKey } from '../utils/seriesSort';
+import { getCatalogueSeriesKey, isGamingLegendOutfit } from '../utils/seriesSort';
 import { BYE, resolveBracket, roundLabel } from './bracket';
 
 /** Exact catalogue names that always roll 5d100. */
@@ -30,16 +30,15 @@ export const FIVE_STAR_NAMES = new Set([
 /** Exact catalogue names that always roll 3d100. */
 export const THREE_STAR_NAMES = new Set(['Helsie', 'Hope', 'Jonesy The First']);
 
-const ONE_DICE_SERIES = new Set(['other', 'general-collaborations', 'sports']);
-const THREE_DICE_SERIES = new Set([
-  'dc',
-  'icon',
-  'other-collab-skins',
-  'marvel',
+const ONE_DICE_SERIES = new Set(['other', 'general-collaborations', 'sports', 'og-soldiers']);
+const THREE_DICE_SERIES = new Set(['dc', 'icon', 'other-collab-skins', 'marvel', 'star-wars']);
+const FOUR_DICE_SERIES = new Set([
+  'tv-legends',
+  'wwe-legends',
+  'anime-legends',
+  'cartoon',
   'gaming-legends',
-  'star-wars',
 ]);
-const FOUR_DICE_SERIES = new Set(['tv-legends', 'wwe-legends', 'anime-legends', 'cartoon']);
 
 export function getBaseDiceCount(outfit) {
   if (!outfit) return 1;
@@ -51,10 +50,12 @@ export function getBaseDiceCount(outfit) {
   if (FIVE_STAR_NAMES.has(String(outfit.name || '').trim())) return 5;
   if (THREE_STAR_NAMES.has(outfit.name)) return 3;
   const series = getCatalogueSeriesKey(outfit);
-  if (ONE_DICE_SERIES.has(series)) return 1;
-  if (THREE_DICE_SERIES.has(series)) return 3;
-  if (FOUR_DICE_SERIES.has(series)) return 4;
-  return 2;
+  let dice = 2;
+  if (ONE_DICE_SERIES.has(series)) dice = 1;
+  else if (THREE_DICE_SERIES.has(series)) dice = 3;
+  else if (FOUR_DICE_SERIES.has(series)) dice = 4;
+  if (isGamingLegendOutfit(outfit)) dice = Math.max(4, dice);
+  return dice;
 }
 
 export function getDiceCount(outfit, bonusById = null) {

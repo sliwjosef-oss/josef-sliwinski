@@ -17,7 +17,6 @@ import {
 } from '../utils/outfits';
 import {
   canSpendGuess,
-  getDailyGuessLimit,
   getDailyGuessesRemaining,
   spendGuess,
 } from '../utils/economy';
@@ -232,7 +231,6 @@ export default function HangmanGame({
   const outfitQueueRef = useRef(null);
   const musicRef = useRef(null);
   const guessesRemaining = getDailyGuessesRemaining(economy);
-  const guessesLimit = getDailyGuessLimit(economy);
 
   const remainingOutfits = useMemo(
     () => getPlayableOutfits(outfits, guessedSkinIds),
@@ -382,9 +380,7 @@ export default function HangmanGame({
     return (
       <div className="hangman-game hangman-game--playing">
         <header className="game-header play-header">
-          <p className="attempts-left-heading">
-            Attempts left today: <strong>{guessesRemaining}</strong> / {guessesLimit}
-          </p>
+          <GuessStatus economy={economy} onEconomyChange={onEconomyChange} showResetHint />
           <button
             type="button"
             className="secondary-button play-catalogue-button"
@@ -460,9 +456,7 @@ export default function HangmanGame({
     return (
       <div className={`hangman-game hangman-game--result ${gameState === GAME_STATES.WON ? 'is-win' : 'is-lose'}`}>
         <header className="game-header play-header">
-          <p className="attempts-left-heading">
-            Attempts left today: <strong>{guessesRemaining}</strong> / {guessesLimit}
-          </p>
+          <GuessStatus economy={economy} onEconomyChange={onEconomyChange} showResetHint />
           <p className="discovery-count">
             Catalogue: {discoveredCount} / {outfits.length} skins discovered
           </p>
@@ -516,8 +510,8 @@ export default function HangmanGame({
             guessesRemaining > 0 ? null : (
               <p className="play-again-prompt">
                 {unlocks.shop
-                  ? 'Out of daily attempts (wins and losses both count) — visit the Shop or wait for 6:00 AM Central Time.'
-                  : `Out of daily attempts. The Shop unlocks at ${SHOP_SKIN_UNLOCK} skins (${discoveredCount}/${SHOP_SKIN_UNLOCK}). Wait for 6:00 AM Central Time.`}
+                  ? 'Out of attempts (wins and losses both count). The next one is counting down above, or visit the Shop.'
+                  : `Out of attempts. The Shop unlocks at ${SHOP_SKIN_UNLOCK} skins (${discoveredCount}/${SHOP_SKIN_UNLOCK}). The next attempt is counting down above.`}
               </p>
             )
           ) : (

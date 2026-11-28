@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { playMenuMusic, setMenuTrack, setOwnedMusicIds } from './audio/menuMusic';
 import AchievementPopup from './components/AchievementPopup';
 import AchievementsScreen from './components/AchievementsScreen';
@@ -67,6 +67,15 @@ function App() {
   const [economy, setEconomy] = useState(loadEconomy);
   const [skinLevels, setSkinLevels] = useState(loadSkinLevels);
   const [achievementQueue, setAchievementQueue] = useState([]);
+  const holdAchievementsRef = useRef(false);
+  const heldAchievementsRef = useRef([]);
+  const setHoldAchievements = useCallback((hold) => {
+    holdAchievementsRef.current = !!hold;
+    if (hold || !heldAchievementsRef.current.length) return;
+    const pending = heldAchievementsRef.current;
+    heldAchievementsRef.current = [];
+    setAchievementQueue((current) => [...current, ...pending]);
+  }, []);
 
   useEffect(() => {
     playMenuMusic();
@@ -153,7 +162,10 @@ function App() {
   useEffect(() => {
     const onUnlock = (event) => {
       const unlocked = event.detail?.unlocked || [];
-      if (unlocked.length) setAchievementQueue((current) => [...current, ...unlocked]);
+      if (unlocked.length) {
+        if (holdAchievementsRef.current) heldAchievementsRef.current.push(...unlocked);
+        else setAchievementQueue((current) => [...current, ...unlocked]);
+      }
       if (event.detail?.economy) setEconomy(event.detail.economy);
     };
     window.addEventListener('forthang-achievements', onUnlock);
@@ -301,6 +313,7 @@ function App() {
           onEconomyChange={setEconomy}
           skinLevels={skinLevels}
           onSkinLevelsChange={handleSkinLevelsChange}
+          onHoldAchievements={setHoldAchievements}
           onBack={() => setView(VIEWS.HANGMAN)}
         />
       ) : null}

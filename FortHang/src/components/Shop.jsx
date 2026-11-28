@@ -245,9 +245,9 @@ export default function Shop({ economy, sidekicks, onEconomyChange, onBack, musi
               {GUESS_PACKS.map((pack) => (
                 <article key={pack.id} className="shop-card">
                   <h2>+{pack.amount} guesses</h2>
-                  <p>Add {pack.amount} skin attempts for today.</p>
+                  <p>Add {pack.amount} skin attempts right away.</p>
                   <p className="shop-meta">
-                    One attempt per skin (win or lose) · stacks until the 6:00 AM Central Time reset.
+                    One attempt per skin (win or lose). Bought attempts can go past the refill cap.
                   </p>
                   <button
                     type="button"

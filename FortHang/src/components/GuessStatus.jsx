@@ -5,20 +5,25 @@ import {
   formatCountdown,
   getDailyGuessLimit,
   getDailyGuessesRemaining,
-  getMsUntilGuessReset,
+  getMsUntilNextGuess,
   guessDayKey,
   loadEconomy,
+  refreshGuessStock,
 } from '../utils/economy';
 
 export default function GuessStatus({ economy, onEconomyChange, className = '', showResetHint = true }) {
   const remaining = getDailyGuessesRemaining(economy);
   const limit = getDailyGuessLimit(economy);
-  const [msLeft, setMsLeft] = useState(() => getMsUntilGuessReset());
+  const [msLeft, setMsLeft] = useState(() => getMsUntilNextGuess(economy));
+  const refilling = remaining < limit;
 
   useEffect(() => {
     const tick = () => {
-      setMsLeft(getMsUntilGuessReset());
-      if (guessDayKey() !== economy?.daily?.dayKey) {
+      const regen = refreshGuessStock(economy);
+      const next = regen.changed ? regen.economy : economy;
+      if (regen.changed) onEconomyChange?.(regen.economy);
+      setMsLeft(getMsUntilNextGuess(next));
+      if (guessDayKey() !== next?.dailyLogin?.dayKey) {
         const result = claimDailyLoginBonus(loadEconomy());
         onEconomyChange?.(result.economy);
         if (result.ok) {
@@ -34,19 +39,18 @@ export default function GuessStatus({ economy, onEconomyChange, className = '', 
   return (
     <div className={`guess-status ${className}`.trim()}>
       <p className="discovery-count guess-status-line">
-        Attempts left today: <strong>{remaining}</strong> / {limit}
+        Attempts: <strong>{remaining}</strong>
+        {remaining <= limit ? ` / ${limit}` : ''}
         {' · '}
         {Number(economy.points) || 0} weebucks
       </p>
-      {showResetHint && remaining <= 0 ? (
+      {showResetHint && refilling ? (
         <p className="guess-reset-countdown" role="status">
-          Out of attempts · resets in <strong>{formatCountdown(msLeft)}</strong> (6:00 AM Central Time)
+          Next attempt in <strong>{formatCountdown(msLeft)}</strong>
         </p>
       ) : null}
-      {showResetHint && remaining > 0 ? (
-        <p className="guess-reset-hint">
-          One attempt per skin (win or lose) · resets at 6:00 AM Central Time
-        </p>
+      {showResetHint && !refilling ? (
+        <p className="guess-reset-hint">Attempts are full. One attempt per skin (win or lose).</p>
       ) : null}
     </div>
   );
