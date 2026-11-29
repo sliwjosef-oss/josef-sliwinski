@@ -481,6 +481,7 @@ export default function BattleBusTrail({
 
   const [screen, setScreen] = useState('select'); // select | forFunSelect | play | result
   const [forFunMode, setForFunMode] = useState(false);
+  const [hardMode, setHardMode] = useState(false);
   const [partyIds, setPartyIds] = useState([]);
   const [sidekickId, setSidekickId] = useState(null);
   const [search, setSearch] = useState('');
@@ -700,11 +701,16 @@ export default function BattleBusTrail({
   };
 
   const forFunUnlocked = hasTrailForFun(economy);
+  const hardModeUnlocked = hasAchievement('trail-plays-100');
 
   const startRun = async ({ forFun = false } = {}) => {
     if (busy || partyIds.length !== 4) return;
     if (forFun && !hasTrailForFun(economy)) {
       window.alert('For Fun mode is locked. Unlock it in the Shop for 5000 weebucks.');
+      return;
+    }
+    if (hardMode && !hardModeUnlocked) {
+      window.alert('Hard Mode is locked. Play 100 games of Battle Bus Trail to unlock it.');
       return;
     }
     if (!forFun) {
@@ -849,6 +855,7 @@ export default function BattleBusTrail({
         unlockedBossItems: getTrailUnlockedBossItems(runEconomy),
         unlockedEvents: getTrailUnlockedEvents(runEconomy),
         forFun,
+        hardMode: hardMode && hardModeUnlocked,
         log,
         choose,
         onSquadUpdate: (update) => {
@@ -1071,6 +1078,7 @@ export default function BattleBusTrail({
             <div className="trail-header-titles">
               <h1 className={forFunMode ? 'is-for-fun' : undefined}>
                 {forFunMode ? 'Battle Bus Trail · For Fun' : 'Battle Bus Trail'}
+                {hardMode && hardModeUnlocked ? ' · Hard Mode' : ''}
               </h1>
               {playersLeft != null ? (
                 <p className="trail-players-left">Players Remaining: {playersLeft}</p>
@@ -1295,11 +1303,22 @@ export default function BattleBusTrail({
       <header className="catalogue-header trail-header">
         <h1 className={isForFunSelect ? 'is-for-fun' : undefined}>
           {isForFunSelect ? 'Battle Bus Trail · For Fun' : 'Battle Bus Trail'}
+          {hardMode && hardModeUnlocked ? ' · Hard Mode' : ''}
         </h1>
         <SquadStatusBar members={headerMembers} />
       </header>
 
       <div className="trail-start-bar">
+        {hardModeUnlocked ? (
+          <button
+            type="button"
+            className={`trail-hard-button${hardMode ? ' is-on' : ''}`}
+            aria-pressed={hardMode}
+            onClick={() => setHardMode((current) => !current)}
+          >
+            {hardMode ? 'Hard Mode on' : 'Hard Mode'}
+          </button>
+        ) : null}
         <button
           type="button"
           className="betting-start"
@@ -1403,7 +1422,12 @@ export default function BattleBusTrail({
         )}
       </div>
 
-      <nav className="catalogue-sort-bar catalogue-sort-bar--two" aria-label="Trail">
+      <nav
+        className={`catalogue-sort-bar ${
+          forFunUnlocked || isForFunSelect ? 'catalogue-sort-bar--two' : 'catalogue-sort-bar--single'
+        }`}
+        aria-label="Trail"
+      >
         <button type="button" className="catalogue-sort-button" onClick={onBack}>
           Main Menu
         </button>
@@ -1411,17 +1435,11 @@ export default function BattleBusTrail({
           <button type="button" className="catalogue-sort-button" onClick={openRankedSelect}>
             Ranked
           </button>
-        ) : (
-          <button
-            type="button"
-            className={`catalogue-sort-button ${forFunUnlocked ? '' : 'is-locked'}`}
-            onClick={openForFunSelect}
-            title={forFunUnlocked ? 'For Fun' : 'Unlock in the Shop for 5000 weebucks'}
-            aria-disabled={!forFunUnlocked}
-          >
-            {forFunUnlocked ? 'For Fun' : 'For Fun 🔒'}
+        ) : forFunUnlocked ? (
+          <button type="button" className="catalogue-sort-button" onClick={openForFunSelect}>
+            For Fun
           </button>
-        )}
+        ) : null}
       </nav>
     </div>
   );

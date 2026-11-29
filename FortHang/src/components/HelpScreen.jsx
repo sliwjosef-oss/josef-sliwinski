@@ -4,6 +4,8 @@ import {
   BASE_DAILY_BET_RUNS,
   BASE_DAILY_TRAIL_RUNS,
   BASE_STAR_BETS,
+  BOOST_BETS_TIER1,
+  BOOST_BETS_TIER2,
   BET_WIN_POINTS,
   BOOST_BET_BONUS_DICE,
   DAILY_BET_RUNS_TIER1,
@@ -18,6 +20,8 @@ import {
   HARD_RIVAL_MIN_ROLL,
   HARD_RIVAL_PAYOUT_MULT,
   STAR_BET_BONUS_DICE,
+  STAR_BETS_TIER1,
+  STAR_BETS_TIER2,
   SUPER_BET_ROUND_BONUS,
   TOURNAMENT_WIN_POINTS,
   TRAIL_FALLEN_PAYOUT,
@@ -126,7 +130,7 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           </li>
           <li>
             <strong>Betting upgrades</strong> — permanently unlock better Betting tools and
-            payouts (more slots, stronger dice, a faster dice roller, match rerolls, higher Top 8 / Top 64 / tournament
+            payouts (stronger dice, a faster dice roller, match rerolls, higher Top 8 / Top 64 / tournament
             rewards, Select random, seeding, extra lives, and more Betting runs). Simulate all appears
             after every other betting upgrade is owned.
           </li>
@@ -136,11 +140,14 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           </li>
           <li>
             <strong>Music</strong> — the tab appears once Music is unlocked on the main menu. Season
-            Ends Tonight, Under Broken Skin, A Blade of Frozen Fire, Heartbeat in the Arcade, and
-            Perfect Despair each cost 2000 weebucks. Preview starts 20 seconds into the song, fades in,
+            Ends Tonight, Under Broken Skin, A Blade of Frozen Fire, Heartbeat in the Arcade, Crates
+            and the Stoop, and Perfect Despair each cost 2000 weebucks. Preview starts 20 seconds into the song, fades in,
             and plays for 30 seconds. Concrete Pressure and
             Break the Perimeter are already in the lobby list. Other songs are unlocked through
             Achievements.
+            {hasAchievement('music-20')
+              ? ' Randomized music sits at the top of the Music page. It shuffles every song you own into a setlist, and the next song starts when one finishes. Opening the app starts a new setlist.'
+              : ''}
           </li>
         </ul>
         <p>Many upgrades unlock in tiers — buy the earlier one before the next appears as Available.</p>
@@ -212,8 +219,9 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           All discovered skins enter. Pick up to {BASE_STAR_BETS} super bet{' '}
           {BASE_STAR_BETS === 1 ? 'skin' : 'skins'} (+{STAR_BET_BONUS_DICE} dice, +{SUPER_BET_ROUND_BONUS}{' '}
           weebucks on every round payout, 2× XP) and up to {BASE_BOOST_BETS} bet{' '}
-          {BASE_BOOST_BETS === 1 ? 'skin' : 'skins'} (+{BOOST_BET_BONUS_DICE} dice). Shop upgrades can
-          raise those caps and dice bonuses. Placement XP is 1st 200, 2nd–4th 100, 5th–7th 50, and 25
+          {BASE_BOOST_BETS === 1 ? 'skin' : 'skins'} (+{BOOST_BET_BONUS_DICE} dice). Achievements raise
+          super bets to {STAR_BETS_TIER1}, then {STAR_BETS_TIER2}, and bets to {BOOST_BETS_TIER1}, then{' '}
+          {BOOST_BETS_TIER2}. Shop upgrades raise the dice bonuses. Placement XP is 1st 200, 2nd–4th 100, 5th–7th 50, and 25
           otherwise. Levels permanently add dice (level 2: +1, level 4: +2, level 5: +3) and reroll
           anything under the floor (level 1: reroll 1–5, level 3: reroll 1–10, level 5: reroll 1–20),
           even for non-bets.
@@ -282,7 +290,10 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             Betting runs. Ranked Drop in locks those skins until 6:00 AM Central Time.{" "}
             <strong>For Fun</strong> is locked until you buy it in the Shop (5000 weebucks). It
             opens a separate squad select with no locks or Trail-run limit, and awards no weebucks
-            or skin XP.
+            or skin XP. Play 100 games of Battle Bus Trail to unlock Hard Mode. It is the same run,
+            except one squad becomes turbo sweats: 1.5× health, 1.5× damage, and only your squad
+            can eliminate them. Cars, other squads, and the Storm do not hurt them. They still fall
+            one player at a time.
           </li>
           <li>
             <strong>Event images</strong> — encounters show skin icons from Anime Legends, Anime
@@ -313,7 +324,9 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             <strong>Shop</strong> — Trail upgrades cover storm and fight resist, daily runs, payouts,
             For Fun mode, boss loot packs (Bending, Lightsabers, Infinity Blade, Kamehameha, Mythic
             Goldfish), Chug Jugs, and events (Legendary Supply Drop, Vending Machine, Floating
-            Island, Fishing Spot, Slurp Barrel, and Pirate Shop Access Token, which is ranked only).
+            Island, Fishing Spot, and Slurp Barrel). Kill 100 sweats to unlock the Pirate Shop
+            Access Token. It is ranked only: a rare chest find that adds 500 weebucks to that run's
+            payout.
             Each item shows its own price.
           </li>
           <li>
@@ -340,7 +353,13 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             slot). Grenades deal 30–45. Clingers deal 40–55. The Buggy Bomb stays out of loot until its
             achievement is earned. It is Mythic: it deals 1000
             damage to the enemy squad and kills everyone on your squad except one, who is left at 1
-            HP. A Stick of Truth is Mythic: while you carry it, the storm closes in around you, so
+            HP. Kenny's Respawn Token stays out of loot until Reach 500 skins is earned. It is Mythic.
+            The next time a squad member would be eliminated, the token is consumed and they come
+            back with 100 HP and no shield. Human Bill's Arc-Lightning Gun stays out of loot until
+            you kill 100 bots. It is Mythic and has 3 uses. A squad member fires it for 75–125
+            electric damage, and that same squad is shocked again on your next action. If they are
+            eliminated on the action you fire it, the shock stops. Bots, players, and sweats
+            are counted separately. A Stick of Truth is Mythic: while you carry it, the storm closes in around you, so
             shrinks and storm surges leave you in the zone. A rift can still throw you into the
             storm. A Port-a-Fortress is Legendary. Throw it in a fight to block damage for 5 actions.
             Each attack or other action spends one, and whatever is left comes down when the fight

@@ -247,6 +247,10 @@ export const FORTNITE_GG_ITEM_ICONS = {
   'Port-a-Fortress': 't-icon-br-sk-legendary-tower-grenade-l.2x.webp',
   'Shield Keg': 't-t-icon-br-shieldsprinkleritem-l.2x.webp',
   'Buggy Bomb': 't_icon_br_explosive_cannonball_purpledrool_l.2x.webp',
+  "Kenny's Respawn Token":
+    "https://fortnite.weirdgloop.org/images/Kenny%27s_Respawn_Token_-_Item_-_Fortnite.png?4fc89",
+  "Human Bill's Arc-Lightning Gun":
+    'https://fortnite.weirdgloop.org/images/Arc-Lightning_Gun_-_Weapon_-_Fortnite.png?54df7',
   'Stick of Truth':
     'https://static.wikia.nocookie.net/fortnite/images/d/d0/Stick_of_Truth_-_Item_-_Fortnite.png/revision/latest?cb=20260109182600',
   Firebending:

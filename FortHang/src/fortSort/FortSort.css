@@ -2622,6 +2622,22 @@
   flex: none;
 }
 
+.trail-hard-button {
+  width: 100%;
+  min-height: 40px;
+  border: 2px solid rgba(248, 113, 113, 0.45);
+  border-radius: 12px;
+  background: rgba(127, 29, 29, 0.35);
+  color: #fecaca;
+  font-weight: 800;
+}
+
+.trail-hard-button.is-on {
+  border-color: #f87171;
+  background: #b91c1c;
+  color: #fff;
+}
+
 .trail-log {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.86rem;

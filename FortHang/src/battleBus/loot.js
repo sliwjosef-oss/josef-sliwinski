@@ -35,6 +35,8 @@ export const LOOT_ITEMS = {
   "Midas' Drum Gun": { rarity: 'Mythic', pools: ['loot', 'boss'], lootWeight: 1 },
   "TNTina's Boom Bow": { rarity: 'Mythic', pools: ['loot', 'boss'], lootWeight: 1 },
   'Buggy Bomb': { rarity: 'Mythic', pools: ['loot', 'boss'], lootWeight: 1 },
+  "Kenny's Respawn Token": { rarity: 'Mythic', pools: ['loot', 'boss'], lootWeight: 1 },
+  "Human Bill's Arc-Lightning Gun": { rarity: 'Mythic', pools: ['loot', 'boss'], lootWeight: 1 },
   'Stick of Truth': { rarity: 'Mythic', pools: ['loot', 'boss'], lootWeight: 1 },
   Firebending: { rarity: 'Mythic', pools: ['loot', 'boss'], lootWeight: 1, shop: true },
   Waterbending: { rarity: 'Mythic', pools: ['loot', 'boss'], lootWeight: 1, shop: true },
@@ -69,15 +71,23 @@ export function itemRarity(name) {
   return LOOT_ITEMS[name]?.rarity || 'Common';
 }
 
+/** Shop items and achievement items stay out of every loot source until unlocked. */
+export function isLootItemUnlocked(name, item = LOOT_ITEMS[name], unlocked = new Set()) {
+  if (!item) return false;
+  if (item.shop && !unlocked.has(name)) return false;
+  if (name === 'Buggy Bomb' && !hasAchievement('bet-from-losers')) return false;
+  if (name === "Kenny's Respawn Token" && !hasAchievement('skins-500')) return false;
+  if (name === "Human Bill's Arc-Lightning Gun" && !hasAchievement('trail-bots-100')) return false;
+  return true;
+}
+
 /** One random item of a rarity that can actually drop. Shop items stay locked until unlocked. */
 export function rollItemByRarity(rarity, { unlocked = new Set(), rand = Math.random } = {}) {
   const options = Object.entries(LOOT_ITEMS)
     .filter(([name, item]) => {
       if (item.rarity !== rarity) return false;
       if (!item.pools.includes('loot') && !item.pools.includes('boss')) return false;
-      if (item.shop && !unlocked.has(name)) return false;
-      if (name === 'Buggy Bomb' && !hasAchievement('bet-from-losers')) return false;
-      return true;
+      return isLootItemUnlocked(name, item, unlocked);
     })
     .map(([name]) => name);
   if (!options.length) return null;
@@ -99,8 +109,7 @@ function candidates(tier, pool, unlocked) {
   const options = [];
   for (const [name, item] of Object.entries(LOOT_ITEMS)) {
     if (item.rarity !== tier || !item.pools.includes(pool)) continue;
-    if (name === 'Buggy Bomb' && !hasAchievement('bet-from-losers')) continue;
-    if (item.shop && !unlocked.has(name)) continue;
+    if (!isLootItemUnlocked(name, item, unlocked)) continue;
     options.push([name, pool === 'loot' ? item.lootWeight : 1]);
   }
   return options;

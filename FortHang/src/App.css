@@ -74,6 +74,17 @@
   color: #fda4af;
 }
 
+.music-shuffle-row {
+  margin-top: 0;
+  margin-bottom: 0.35rem;
+}
+
+.music-shuffle-button.is-on {
+  color: #67e8f9;
+  border-color: rgba(34, 211, 238, 0.7);
+  background: rgba(34, 211, 238, 0.12);
+}
+
 .hangman-game--menu .action-panel {
   gap: 0.65rem;
 }

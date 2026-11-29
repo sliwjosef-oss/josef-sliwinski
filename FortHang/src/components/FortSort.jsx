@@ -4,6 +4,7 @@ import { noteBettingResult } from '../utils/achievements';
 import { hasAchievement } from '../utils/achievementStore';
 
 const BET_MUSIC_URL = `${import.meta.env.BASE_URL}audio/The_Final_Bracket.mp3`;
+const ROUND1_SKIP_SKINS = 513;
 import {
   BYE,
   buildPlayerRun,
@@ -1375,7 +1376,7 @@ export default function FortSort({
   }, [tournament]);
   const canSimulateAll = hasSimulateAllUnlock(economy);
   const round1Pending =
-    tournament?.simulated && tournament.bracket
+    discovered.length >= ROUND1_SKIP_SKINS && tournament?.simulated && tournament.bracket
       ? hasRound1PoolsPending(tournament.bracket, tournament.history)
       : false;
 

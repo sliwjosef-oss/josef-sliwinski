@@ -204,7 +204,17 @@ export const BOSS_ITEMS = {
   'Port-a-Fort': { uses: 1, cover: 3, rarity: 'Epic', text: 'threw a' },
   'Port-a-Fortress': { uses: 1, protectTurns: 5, rarity: 'Legendary', text: 'threw a' },
   'Port-a-Bunker': { uses: 1, cover: 2, rarity: 'Uncommon', text: 'threw a' },
+  "Human Bill's Arc-Lightning Gun": {
+    damage: [75, 125],
+    uses: 3,
+    shockTurns: 2,
+    rarity: 'Mythic',
+    text: 'fired',
+  },
 };
+
+/** Follow-up zap from Human Bill's Arc-Lightning Gun. The first hit is the item's damage roll. */
+export const ARC_LIGHTNING_DAMAGE = [75, 125];
 
 export const TURRET_DAMAGE = [20, 35];
 export const INFINITY_BLADE_CHANCE = 0.01;

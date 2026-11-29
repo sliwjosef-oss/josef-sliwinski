@@ -224,7 +224,11 @@ export function killLobbyMembers(
     return offscreenCause(lobby, squad, target, stormDeathChance);
   };
 
+  const playerCanKillTurbo = !offscreen && preferSquadId != null;
+  const protectedSquad = (squad) => squad?.turbo && !(playerCanKillTurbo && squad.id === preferSquadId);
+
   const killOneFrom = (squad) => {
+    if (protectedSquad(squad)) return null;
     const living = aliveMembers(squad);
     if (!living.length) return null;
     const weights = living.map((member) => [member, deathWeight(squad, member, place ?? playersLeft)]);
@@ -239,7 +243,7 @@ export function killLobbyMembers(
   if (preferSquadId != null) {
     const preferred = lobby.find((squad) => squad.id === preferSquadId);
     while (remaining > 0 && preferred && aliveCount(preferred) > 0) {
-      killOneFrom(preferred);
+      if (!killOneFrom(preferred)) break;
       remaining -= 1;
     }
   }
@@ -247,6 +251,7 @@ export function killLobbyMembers(
   while (remaining > 0) {
     const candidates = [];
     for (const squad of lobby) {
+      if (protectedSquad(squad)) continue;
       for (const member of aliveMembers(squad)) {
         candidates.push([member, deathWeight(squad, member, place ?? playersLeft), squad]);
       }

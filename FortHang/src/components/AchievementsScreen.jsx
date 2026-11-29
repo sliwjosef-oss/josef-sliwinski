@@ -1,5 +1,21 @@
-import { useMemo } from 'react';
-import { listAchievementProgress } from '../utils/achievements';
+import { useMemo, useState } from 'react';
+import { getFortniteGgIconUrls } from '../battleBus/visuals';
+import { listAchievementProgress, MUSIC_REWARD_ICON, PIRATE_TOKEN_ICON } from '../utils/achievements';
+
+function AchievementRewardIcon({ urls, unlocked }) {
+  const [index, setIndex] = useState(0);
+  const src = urls[index];
+  if (!src) return null;
+  return (
+    <img
+      className={`achievement-sidekick${unlocked ? '' : ' sidekick-silhouette'}`}
+      src={src}
+      alt=""
+      referrerPolicy="no-referrer"
+      onError={() => setIndex((current) => (current + 1 < urls.length ? current + 1 : current))}
+    />
+  );
+}
 
 export default function AchievementsScreen({
   onBack,
@@ -42,6 +58,7 @@ export default function AchievementsScreen({
                 const sidekick = row.reward.type === 'sidekick'
                   ? sidekicks.find((entry) => entry.name.trim().toLowerCase() === row.reward.name.trim().toLowerCase())
                   : null;
+                const itemUrls = row.reward.item ? getFortniteGgIconUrls(row.reward.item) : [];
                 return (
                   <li key={row.id} className={`achievement-card${row.unlocked ? ' is-unlocked' : ''}`}>
                     <div className="achievement-card-main">
@@ -64,6 +81,20 @@ export default function AchievementsScreen({
                       <img
                         className={`achievement-sidekick${row.unlocked ? '' : ' sidekick-silhouette'}`}
                         src={sidekick.icon}
+                        alt=""
+                      />
+                    ) : itemUrls.length ? (
+                      <AchievementRewardIcon urls={itemUrls} unlocked={row.unlocked} />
+                    ) : row.reward.type === 'music' ? (
+                      <img
+                        className={`achievement-sidekick${row.unlocked ? '' : ' sidekick-silhouette'}`}
+                        src={MUSIC_REWARD_ICON}
+                        alt=""
+                      />
+                    ) : row.reward.eventId === 'pirateShopToken' ? (
+                      <img
+                        className={`achievement-sidekick${row.unlocked ? '' : ' sidekick-silhouette'}`}
+                        src={PIRATE_TOKEN_ICON}
                         alt=""
                       />
                     ) : null}

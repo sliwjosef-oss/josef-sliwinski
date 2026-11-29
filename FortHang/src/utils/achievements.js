@@ -1,20 +1,27 @@
 import { ACHIEVEMENTS } from '../achievements/catalog';
+import { getFortniteGgIconUrls } from '../battleBus/visuals';
 import {
   defaultAchievementState,
   loadAchievementState,
   saveAchievementState,
 } from './achievementStore';
+import { countPlayableTracks } from '../audio/menuMusic';
 import {
   addPoints,
   countOwnedSidekickKinds,
   countPermanentShopUpgrades,
   grantSidekickById,
   loadEconomy,
+  setBoostBetSlots,
+  grantTrailEvent,
   setDailyGuessBase,
+  setStarBetSlots,
 } from './economy';
 
 const LEVEL_FIVE_XP = 1500;
 const SKIN_LEVEL_KEY = 'fort-hang-skin-levels-v1';
+export const MUSIC_REWARD_ICON = `${import.meta.env.BASE_URL}music-reward.png`;
+export const PIRATE_TOKEN_ICON = `${import.meta.env.BASE_URL}pirate-token.png`;
 
 let checking = false;
 
@@ -45,15 +52,22 @@ function ensureState() {
 function measure(state, extra = {}) {
   if (Number.isFinite(extra.discoveredCount)) state.discoveredCount = extra.discoveredCount;
   if (Number.isFinite(extra.totalSkins)) state.totalSkins = extra.totalSkins;
+  const shop = countPermanentShopUpgrades(loadEconomy());
   return {
     discovered: state.discoveredCount,
     totalSkins: state.totalSkins,
     levelFive: countLevelFive(),
-    shopOwned: countPermanentShopUpgrades(loadEconomy()).owned,
+    shopOwned: shop.owned,
+    shopTotal: shop.total,
     sidekickKinds: countOwnedSidekickKinds(loadEconomy()),
     weebucks: state.weebucksEarned,
     trailRuns: state.trailRuns,
     bettingRuns: state.bettingRuns,
+    bettingWins: state.bettingWins,
+    botKills: state.botKills,
+    playerKills: state.playerKills,
+    sweatKills: state.sweatKills,
+    musicTracks: countPlayableTracks(loadEconomy().ownedMusicIds),
     flags: state.flags,
   };
 }
@@ -62,15 +76,21 @@ function currentFor(achievement, stats) {
   if (achievement.kind === 'skins' || achievement.kind === 'skins-all') return stats.discovered;
   if (achievement.kind === 'trail-runs') return stats.trailRuns;
   if (achievement.kind === 'betting-runs') return stats.bettingRuns;
+  if (achievement.kind === 'betting-wins') return stats.bettingWins;
+  if (achievement.kind === 'bot-kills') return stats.botKills;
+  if (achievement.kind === 'player-kills') return stats.playerKills;
+  if (achievement.kind === 'sweat-kills') return stats.sweatKills;
   if (achievement.kind === 'levels') return stats.levelFive;
   if (achievement.kind === 'weebucks') return stats.weebucks;
-  if (achievement.kind === 'shop') return stats.shopOwned;
+  if (achievement.kind === 'shop' || achievement.kind === 'shop-all') return stats.shopOwned;
   if (achievement.kind === 'sidekicks') return stats.sidekickKinds;
+  if (achievement.kind === 'music') return stats.musicTracks;
   return stats.flags[achievement.flag] ? 1 : 0;
 }
 
 function targetFor(achievement, stats) {
   if (achievement.kind === 'skins-all') return stats.totalSkins;
+  if (achievement.kind === 'shop-all') return stats.shopTotal;
   if (achievement.kind === 'flag') return null;
   return achievement.target;
 }
@@ -99,6 +119,12 @@ function applyReward(achievement, economy, sidekicks) {
     if (match.id) next = grantSidekickById(match.id, next);
   }
   if (reward.type === 'cap') next = setDailyGuessBase(reward.cap, next);
+  if (reward.type === 'slots' && reward.slot === 'star') next = setStarBetSlots(reward.slots, next);
+  if (reward.type === 'slots' && reward.slot === 'boost') next = setBoostBetSlots(reward.slots, next);
+  if (reward.type === 'event' && reward.eventId) next = grantTrailEvent(reward.eventId, next);
+  if (reward.eventId === 'pirateShopToken') icon = PIRATE_TOKEN_ICON;
+  if (reward.item) icon = getFortniteGgIconUrls(reward.item)[0] || null;
+  if (reward.type === 'music') icon = MUSIC_REWARD_ICON;
   return { economy: next, icon };
 }
 
@@ -187,6 +213,9 @@ export function noteTrailResult(match, extra = {}) {
   if (match?.stats?.sweatWipe) state.flags.sweatWipe = true;
   if (match?.stats?.infinityBlade) state.flags.infinityBlade = true;
   if (match?.stats?.usedBuggyBomb) state.flags.usedBuggyBomb = true;
+  state.botKills += Math.max(0, Math.floor(Number(match?.stats?.botKills) || 0));
+  state.playerKills += Math.max(0, Math.floor(Number(match?.stats?.playerKills) || 0));
+  state.sweatKills += Math.max(0, Math.floor(Number(match?.stats?.sweatKills) || 0));
   saveAchievementState(state);
   return checkAchievements(extra);
 }
@@ -215,6 +244,7 @@ export function noteBettingResult({
     state.bettingRuns += 1;
     if (championId && betIds.has(championId)) {
       state.flags.betWin = true;
+      state.bettingWins += 1;
       if (hardMode) state.flags.betHardWin = true;
       if (fromLosers) state.flags.betFromLosers = true;
     }

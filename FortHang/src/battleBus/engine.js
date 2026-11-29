@@ -1,4 +1,5 @@
 import {
+  ARC_LIGHTNING_DAMAGE,
   ACTIVITIES,
   AFK_REASONS,
   AFK_TURNS,
@@ -52,7 +53,14 @@ import {
   groupOutfitsBySeriesKey,
   pickOutfitsFromSeries,
 } from './visuals';
-import { itemRarity, LOOT_ITEMS, lootTableForEnemy, rollItemByRarity, rollLootDrop } from './loot';
+import {
+  isLootItemUnlocked,
+  itemRarity,
+  LOOT_ITEMS,
+  lootTableForEnemy,
+  rollItemByRarity,
+  rollLootDrop,
+} from './loot';
 import {
   applySniperShot,
   BOOGIE_ROUNDS,
@@ -144,6 +152,7 @@ export async function playTrailMatch({
   unlockedEvents = [],
   discoveredSkinIds = [],
   forFun = false,
+  hardMode = false,
   sidekickRarity = 'common',
   botOutfits = [],
   ownedSidekickIds = [],
@@ -295,6 +304,10 @@ export async function playTrailMatch({
     enemyStunned: false,
     turretRounds: 0,
     burnDamage: 0,
+    shockLeft: 0,
+    shockSkip: false,
+    shockUser: null,
+    shockEnemy: null,
     kills: { squad: 0, solo: 0, boss: 0 },
     playersLeft: names.length + countLobbyAlive(lobby),
     damage: 0,
@@ -325,6 +338,9 @@ export async function playTrailMatch({
       usedBuggyBomb: false,
       infinityBlade: false,
       sweatWipe: false,
+      botKills: 0,
+      playerKills: 0,
+      sweatKills: 0,
     },
   };
 
@@ -515,7 +531,7 @@ export async function playTrailMatch({
         ([name, item]) =>
           item.rarity === 'Mythic' &&
           item.pools.includes('boss') &&
-          (!item.shop || unlocked.has(name)),
+          isLootItemUnlocked(name, item, unlocked),
       )
       .map(([name]) => [name, 1]);
 
@@ -629,7 +645,8 @@ export async function playTrailMatch({
         log(`${attackerName} shot at ${target} and missed!`);
         continue;
       }
-      const raw = Math.floor((randInt(lo, hi) + bonus) * ENEMY_DAMAGE_MULT * share);
+      const turbo = squadForAttackers(attackers)?.turbo ? TURBO_SQUAD_MULT : 1;
+      const raw = Math.floor((randInt(lo, hi) + bonus) * ENEMY_DAMAGE_MULT * share * turbo);
       const hit = S.overrides.bigHead ? raw * 2 : raw;
       fightDamage(target, Math.max(1, hit), causeOf(enemy), {
         attackerName,
@@ -669,10 +686,31 @@ export async function playTrailMatch({
     emitSquad();
   };
 
+  const reviveWithToken = async (name) => {
+    if (!has("Kenny's Respawn Token")) return false;
+    useItem("Kenny's Respawn Token");
+    const member = S.squad[name];
+    member.shield = 0;
+    member.hp = Math.min(100, member.maxHp || 100);
+    const caption = `${name} consumes Kenny's Respawn Token and comes back with ${member.hp} HP.`;
+    log(`*** ${caption} ***`);
+    showMemberEvent(name, caption);
+    showInventory();
+    emitSquad();
+    await choose(['Continue']);
+    return true;
+  };
+
   const removeEliminated = async () => {
     const dead = Object.keys(S.squad).filter((n) => S.squad[n].hp <= 0);
     if (!dead.length) return false;
+    const eliminated = [];
     for (const name of dead) {
+      if (await reviveWithToken(name)) continue;
+      eliminated.push(name);
+    }
+    if (!eliminated.length) return false;
+    for (const name of eliminated) {
       const cause = S.lastHit[name] || 'the island';
       const blurb = deathBlurb(name, cause);
       const killerOutfit = isPvpCause(cause) ? S.killers[name] || pickEnemyKillerOutfit() : null;
@@ -764,9 +802,17 @@ export async function playTrailMatch({
     syncPlayersLeft();
   };
 
-  const enemyMaxHp = (enemy) => {
-    const base = Math.floor(ENEMY_TEAMS[enemy].hp * ENEMY_HP_MULT);
-    return S.overrides.healing ? base * 2 : base;
+  const TURBO_SQUAD_MULT = 1.5;
+  const enemyMaxHp = (enemy, squad = encounterSquad()) => {
+    let hp = Math.floor(ENEMY_TEAMS[enemy].hp * ENEMY_HP_MULT);
+    if (S.overrides.healing) hp *= 2;
+    if (squad?.turbo) hp = Math.floor(hp * TURBO_SQUAD_MULT);
+    return hp;
+  };
+  const squadForAttackers = (attackers) => {
+    const member = attackers?.find((entry) => entry);
+    if (!member) return encounterSquad();
+    return lobby.find((squad) => squad.members.includes(member)) || encounterSquad();
   };
 
   const bigHeadOut = (amount) => (S.overrides.bigHead ? amount * 2 : amount);
@@ -975,6 +1021,14 @@ export async function playTrailMatch({
 
   const isSweat = (enemy) => enemy === 'Sweats' || enemy === 'Solo sweat';
 
+  const noteYourKills = (enemy, count) => {
+    const n = Math.max(0, Math.floor(Number(count) || 0));
+    if (!n || enemy === 'Boss') return;
+    if (enemy === 'Bots' || enemy === 'Solo bot') S.achievements.botKills += n;
+    else if (isSweat(enemy)) S.achievements.sweatKills += n;
+    else if (enemy === 'Normal players' || enemy === 'Solo player') S.achievements.playerKills += n;
+  };
+
   const killNoun = (enemy) => {
     if (enemy === 'Bots' || enemy === 'Solo bot') return 'bot';
     if (isSweat(enemy)) return 'sweat';
@@ -998,6 +1052,7 @@ export async function playTrailMatch({
           if (member.alive) {
             recordDeath(member, killedByOutfit(partyKillerOutfit()));
             killed += 1;
+            noteYourKills(enemy, 1);
             log(`You killed a ${killNoun(enemy)}.`);
           }
         }
@@ -1009,6 +1064,7 @@ export async function playTrailMatch({
           preferSquadId: lastEncounterRef?.squadId,
         });
         killed = team.elims;
+        noteYourKills(enemy, killed);
       }
       const who = String(enemy).startsWith('Solo') ? 'solo' : 'squad';
       log(`You eliminated the ${enemy}! That ${who} is out: -${killed} player(s).`);
@@ -1085,6 +1141,13 @@ export async function playTrailMatch({
     if (d.burn) {
       S.burnDamage = d.burn;
       log(`The enemy is on fire! (+${d.burn} damage next round)`);
+    }
+    if (d.shockTurns > 1) {
+      S.shockLeft = d.shockTurns - 1;
+      S.shockSkip = true;
+      S.shockUser = user;
+      S.shockEnemy = enemy;
+      log('The lightning shocks that squad again on your next action.');
     }
     spend();
     return ['used', dmg];
@@ -1309,6 +1372,30 @@ export async function playTrailMatch({
     return ['used', 0];
   };
 
+  const clearShock = () => {
+    S.shockLeft = 0;
+    S.shockSkip = false;
+    S.shockUser = null;
+    S.shockEnemy = null;
+  };
+
+  const shockTick = (enemy) => {
+    if (!S.shockLeft && !S.shockSkip) return 0;
+    if (S.shockEnemy && enemy !== S.shockEnemy) return 0;
+    if (S.shockSkip) {
+      S.shockSkip = false;
+      return 0;
+    }
+    const who = S.shockUser;
+    const rolled = bigHeadOut(
+      Math.floor(randInt(...ARC_LIGHTNING_DAMAGE) * (who ? damageMultFor(who) : 1)),
+    );
+    S.shockLeft -= 1;
+    log(`${who}'s lightning shocks them for ${rolled}!`);
+    if (S.shockLeft <= 0) clearShock();
+    return rolled;
+  };
+
   const ongoingDamage = (enemy) => {
     let total = 0;
     if (S.burnDamage) {
@@ -1491,6 +1578,7 @@ export async function playTrailMatch({
     S.enemyStunned = false;
     S.turretRounds = 0;
     S.burnDamage = 0;
+    clearShock();
     if (showRead) readEnemy(enemy);
     dropEncounterChunks(hp, maxHp, enemy);
     emitEnemyStatus(enemy, hp, maxHp, { hidden: Boolean(showRead && READS[enemy]) });
@@ -1529,10 +1617,12 @@ export async function playTrailMatch({
         deployedFortress = S.fortressTurns > fortressBefore || S.coverTurns > coverBefore;
         if (result === 'win') {
           hp = 0;
+          clearShock();
           dropEncounterChunks(hp, maxHp, enemy);
           break;
         }
         if (result === 'escaped') {
+          clearShock();
           saveSquadWound(hp, maxHp);
           return 'escaped';
         }
@@ -1547,11 +1637,16 @@ export async function playTrailMatch({
           dropEncounterChunks(hp, maxHp, enemy);
         }
       } else {
+        clearShock();
         saveSquadWound(hp, maxHp);
         return fleeChase(enemy, hp, 0.1, fleeBonus);
       }
-      hp = Math.max(0, hp - ongoingDamage(enemy));
-      dropEncounterChunks(hp, maxHp, enemy);
+      if (hp <= 0) clearShock();
+      else {
+        hp = Math.max(0, hp - shockTick(enemy) - ongoingDamage(enemy));
+        dropEncounterChunks(hp, maxHp, enemy);
+        if (hp <= 0) clearShock();
+      }
       emitEnemyStatus(enemy, hp, maxHp);
       if (hp <= 0) break;
       log(
@@ -1691,6 +1786,7 @@ export async function playTrailMatch({
       const victim = living.pop();
       recordDeath(victim, killedByOutfit(partyKillerOutfit()));
       died += 1;
+      noteYourKills(enemy, 1);
       log(`You killed a ${killNoun(enemy)}.`);
     }
     if (died) {
@@ -1752,6 +1848,7 @@ export async function playTrailMatch({
       victim.seen = true;
       recordDeath(victim, death);
       died += 1;
+      if (byYou) noteYourKills(side.enemy, 1);
       log(
         byYou
           ? `You killed a ${killNoun(side.enemy)}.`
@@ -1779,7 +1876,7 @@ export async function playTrailMatch({
   const makeFightSide = (key, squad, members, enemy) => {
     for (const member of members) member.seen = true;
     readEnemy(enemy);
-    const maxHp = enemyMaxHp(enemy);
+    const maxHp = enemyMaxHp(enemy, squad);
     return {
       key,
       squad,
@@ -1794,13 +1891,18 @@ export async function playTrailMatch({
   };
 
   const strikeOtherSquad = (attacker, defender) => {
+    if (defender.squad?.turbo) {
+      log(`${sideLabel(attacker)} opens fire, but the turbo sweats ignore it.`);
+      return;
+    }
     const team = ENEMY_TEAMS[attacker.enemy];
     const [, hitChance] = ENEMY_SKILL[attacker.enemy];
     const shots = Math.max(1, team.hits || 1);
+    const turbo = attacker.squad?.turbo ? TURBO_SQUAD_MULT : 1;
     for (let i = 0; i < shots; i += 1) {
       if (defender.hp <= 0) return;
       if (rand() < hitChance) {
-        const dmg = bigHeadOut(Math.floor(randInt(...team.dmg) * ENEMY_DAMAGE_MULT));
+        const dmg = bigHeadOut(Math.floor(randInt(...team.dmg) * ENEMY_DAMAGE_MULT * turbo));
         defender.hp = Math.max(0, defender.hp - dmg);
         log(`${sideLabel(attacker)} hits the other squad for ${dmg}.`);
         dropChunks(defender, { attacker });
@@ -1819,6 +1921,7 @@ export async function playTrailMatch({
     S.enemyStunned = false;
     S.turretRounds = 0;
     S.burnDamage = 0;
+    clearShock();
     log('You crash the fight! Pick a side each round.');
     emitThirdParty(left, right);
     let focus = left.hp > 0 ? left : right;
@@ -1830,6 +1933,7 @@ export async function playTrailMatch({
       const pickOpt = await choose(options);
       let deployedFortress = false;
       if (pickOpt === 'Flee') {
+        clearShock();
         const foe = left.hp > 0 ? left : right;
         await fleeChase(foe.enemy, foe.hp, 0.1, 0);
         return;
@@ -1848,9 +1952,13 @@ export async function playTrailMatch({
         const [result, itemDmg] = await useItemInFight(focus.enemy);
         deployedFortress = S.fortressTurns > fortressBefore || S.coverTurns > coverBefore;
         if (result === 'cancel') continue;
-        if (result === 'escaped') return;
+        if (result === 'escaped') {
+          clearShock();
+          return;
+        }
         if (result === 'win') {
           focus.hp = 0;
+          clearShock();
           dropChunks(focus, { byYou: true });
           wipeLoot(focus);
         } else if (result === 'buggy') {
@@ -1881,7 +1989,19 @@ export async function playTrailMatch({
         dropChunks(focus, { byYou: true });
         if (focus.hp <= 0) wipeLoot(focus);
       }
-      const extra = ongoingDamage(focus.enemy);
+      const marked = [left, right].find((side) => side.enemy === S.shockEnemy);
+      if (marked && marked.hp <= 0) clearShock();
+      const shocked = marked && marked.hp > 0 ? marked : null;
+      const shock = shocked ? shockTick(shocked.enemy) : 0;
+      if (shock > 0) {
+        shocked.hp = Math.max(0, shocked.hp - shock);
+        dropChunks(shocked, { byYou: true });
+        if (shocked.hp <= 0) {
+          wipeLoot(shocked);
+          clearShock();
+        }
+      }
+      const extra = focus.hp > 0 ? ongoingDamage(focus.enemy) : 0;
       if (extra > 0 && focus.hp > 0) {
         focus.hp = Math.max(0, focus.hp - extra);
         dropChunks(focus, { byYou: true });
@@ -1951,8 +2071,12 @@ export async function playTrailMatch({
         await combatBoth(left, right);
         return;
       }
-      const hpA = Math.floor(enemyMaxHp(enemyA) * (0.5 + rand() * 0.2));
-      const hpB = Math.floor(enemyMaxHp(enemyB) * (0.5 + rand() * 0.2));
+      const woundedHp = (enemy, squad) => {
+        const maxHp = enemyMaxHp(enemy, squad);
+        return squad?.turbo ? maxHp : Math.floor(maxHp * (0.5 + rand() * 0.2));
+      };
+      const hpA = woundedHp(enemyA, squadA);
+      const hpB = woundedHp(enemyB, squadB);
       log('You crash the fight! Both squads are already hurt.');
       if (squadA && membersA) setEncounter(squadA, membersA);
       if ((await combat(enemyA, hpA, true, 0, false)) === 'won' && Object.keys(S.squad).length) {
@@ -1962,10 +2086,14 @@ export async function playTrailMatch({
       }
     } else if (pickOpt === 'Wait it out') {
       if (left && right && rand() < 0.3) {
-        left.hp = Math.floor(left.maxHp * (0.45 + rand() * 0.25));
-        right.hp = Math.floor(right.maxHp * (0.45 + rand() * 0.25));
-        dropChunks(left, { attacker: right });
-        dropChunks(right, { attacker: left });
+        if (!left.squad?.turbo) {
+          left.hp = Math.floor(left.maxHp * (0.45 + rand() * 0.25));
+          dropChunks(left, { attacker: right });
+        }
+        if (!right.squad?.turbo) {
+          right.hp = Math.floor(right.maxHp * (0.45 + rand() * 0.25));
+          dropChunks(right, { attacker: left });
+        }
         emitThirdParty(left, right);
         log('They both spotted you watching the fight! Both squads turn their guns on you!');
         await combatBoth(left, right);
@@ -1981,13 +2109,19 @@ export async function playTrailMatch({
           await combat(target, enemyMaxHp(target), true, 0, false);
         }
       } else {
-        const aWins = rand() < 0.5;
+        let aWins = rand() < 0.5;
+        if (squadA?.turbo) aWins = true;
+        else if (squadB?.turbo) aWins = false;
         const winner = aWins ? enemyA : enemyB;
         const loserSquad = aWins ? squadB : squadA;
         const winnerSquad = aWins ? squadA : squadB;
         const winnerMembers = aWins ? membersA : membersB;
         const loserMembers = aWins ? membersB : membersA;
-        const doomed = loserMembers?.length ? loserMembers : loserSquad?.members || [];
+        const doomed = loserSquad?.turbo
+          ? []
+          : loserMembers?.length
+            ? loserMembers
+            : loserSquad?.members || [];
         for (const member of doomed) {
           if (member.alive) {
             const pool = (winnerMembers || []).filter((entry) => entry.alive);
@@ -1998,8 +2132,13 @@ export async function playTrailMatch({
         }
         syncPlayersLeft();
         publishCodex();
-        const hp = Math.floor(enemyMaxHp(winner) * (0.3 + rand() * 0.2));
-        log('You wait... the shooting stops. One squad is left standing, badly hurt.');
+        const winnerMax = enemyMaxHp(winner, winnerSquad);
+        const hp = winnerSquad?.turbo ? winnerMax : Math.floor(winnerMax * (0.3 + rand() * 0.2));
+        log(
+          winnerSquad?.turbo
+            ? 'You wait... the shooting stops. The turbo sweats are the only squad left, and they look untouched.'
+            : 'You wait... the shooting stops. One squad is left standing, badly hurt.',
+        );
         if ((await choose(['Ambush the winner', 'Leave'])) === 'Ambush the winner') {
           if (winnerSquad && winnerMembers) setEncounter(winnerSquad, winnerMembers);
           await combat(winner, hp, true, 0, false);
@@ -2201,7 +2340,13 @@ export async function playTrailMatch({
       return;
     }
     const [text, enemy] = described;
-    const maxHp = enemyMaxHp(enemy);
+    const rammed = encounterSquad();
+    const maxHp = enemyMaxHp(enemy, rammed);
+    if (rammed?.turbo) {
+      log(`You plow into ${text}, but the turbo sweats walk off the crash.`);
+      await combat(enemy, maxHp, true);
+      return;
+    }
     const carDmg = bigHeadOut(randInt(180, 280));
     log(`You plow into ${text} for ${carDmg} damage!`);
     const hpLeft = Math.max(0, maxHp - carDmg);
@@ -2267,7 +2412,7 @@ export async function playTrailMatch({
         ([name, item]) =>
           item.pools.includes('loot') &&
           rarities.includes(item.rarity) &&
-          (!item.shop || unlocked.has(name)),
+          isLootItemUnlocked(name, item, unlocked),
       )
       .map(([name]) => name);
   const fishingCommonPool = () => fishingPool(['Common', 'Uncommon']);
@@ -2318,7 +2463,7 @@ export async function playTrailMatch({
         ([name, item]) =>
           rarities.includes(item.rarity) &&
           (item.pools.includes('loot') || item.pools.includes('boss')) &&
-          (!item.shop || unlocked.has(name)),
+          isLootItemUnlocked(name, item, unlocked),
       )
       .map(([name]) => name);
 
@@ -2695,6 +2840,15 @@ export async function playTrailMatch({
   if (sidekick && giftTier) {
     const gift = rollItemByRarity(giftTier, { unlocked, rand });
     if (gift) give(gift, { broughtBy: sidekick });
+  }
+  if (hardMode && lobby.length) {
+    const full = lobby.filter((squad) => squad.members.length >= 4);
+    const turboSquad = pick(full.length ? full : lobby);
+    turboSquad.turbo = true;
+    turboSquad.type = 'Sweats';
+    log(
+      'HARD MODE. One squad on the island is turbo sweats: 1.5× health, 1.5× damage, and only your squad can eliminate them.',
+    );
   }
   const typeTally = { Sweats: 0, 'Normal players': 0, Bots: 0 };
   for (const squad of lobby) {
