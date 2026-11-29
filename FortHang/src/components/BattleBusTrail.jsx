@@ -1257,7 +1257,10 @@ export default function BattleBusTrail({
         ) : null}
         <div className="catalogue-scroll trail-log" tabIndex={0} aria-label="Trail log">
           {logLines.map((line, index) => (
-            <p key={`${index}-${line.slice(0, 24)}`} className="trail-log-line">
+            <p
+              key={`${index}-${line.slice(0, 24)}`}
+              className={`trail-log-line${String(line).startsWith('Override Activated') ? ' is-override' : ''}`}
+            >
               {formatTrailLogLine(line)}
             </p>
           ))}

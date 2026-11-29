@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { bindPageAudio, releasePageAudio, setMenuMusicBlocked } from '../audio/menuMusic';
+import { bindPageAudio, isMenuMuted, releasePageAudio, setMenuMusicBlocked } from '../audio/menuMusic';
 import { noteBettingResult } from '../utils/achievements';
 import { hasAchievement } from '../utils/achievementStore';
 
 const BET_MUSIC_URL = `${import.meta.env.BASE_URL}audio/The_Final_Bracket.mp3`;
+const WIN_JINGLE_URL = `${import.meta.env.BASE_URL}audio/Apex_Of_The_Arena.mp3`;
 const ROUND1_SKIP_SKINS = 513;
 import {
   BYE,
@@ -1191,6 +1192,8 @@ export default function FortSort({
   const [openRollId, setOpenRollId] = useState(null);
   const hubModeRef = useRef('betting');
   const musicRef = useRef(null);
+  const winJingleRef = useRef(null);
+  const winJingleArmed = useRef(false);
 
   const playBetMusic = () => {
     let audio = musicRef.current;
@@ -1211,11 +1214,53 @@ export default function FortSort({
     audio.currentTime = 0;
   };
 
+  const stopWinJingle = () => {
+    const audio = winJingleRef.current;
+    if (audio) {
+      audio.onended = null;
+      releasePageAudio(audio);
+      audio.currentTime = 0;
+      winJingleRef.current = null;
+    }
+    setMenuMusicBlocked('bet-win', false);
+  };
+
+  const playWinJingle = () => {
+    if (isMenuMuted()) return;
+    stopWinJingle();
+    setMenuMusicBlocked('bet-win', true);
+    const audio = bindPageAudio(new Audio(WIN_JINGLE_URL));
+    audio.loop = false;
+    audio.volume = 0.7;
+    winJingleRef.current = audio;
+    audio.onended = () => {
+      if (winJingleRef.current !== audio) return;
+      releasePageAudio(audio);
+      winJingleRef.current = null;
+      setMenuMusicBlocked('bet-win', false);
+    };
+    const pending = audio.play();
+    if (pending?.catch) {
+      pending.catch(() => {
+        if (winJingleRef.current !== audio) return;
+        winJingleRef.current = null;
+        setMenuMusicBlocked('bet-win', false);
+      });
+    }
+  };
+
   useEffect(
     () => () => {
       setMenuMusicBlocked('betting', false);
+      setMenuMusicBlocked('bet-win', false);
       releasePageAudio(musicRef.current);
       musicRef.current = null;
+      const jingle = winJingleRef.current;
+      if (jingle) {
+        jingle.onended = null;
+        releasePageAudio(jingle);
+        winJingleRef.current = null;
+      }
     },
     [],
   );
@@ -1374,6 +1419,39 @@ export default function FortSort({
     if (!tournament?.betting) return new Set();
     return new Set(tournament.starBetIds ?? []);
   }, [tournament]);
+
+  useEffect(() => {
+    if (!bracketState?.done) {
+      if (screen === 'play' && tournament?.betting && !archiveReadOnly) {
+        winJingleArmed.current = true;
+      }
+      if (screen === 'play' && tournament && winJingleRef.current) stopWinJingle();
+      return;
+    }
+    if (!winJingleArmed.current) return;
+    const showingWin =
+      screen === 'play' &&
+      playTab === 'match' &&
+      isBettingMode(mode) &&
+      !archiveReadOnly &&
+      !!tournament?.betting &&
+      matchView !== 'roll' &&
+      matchView !== 'round' &&
+      !!bracketState.champion &&
+      betIdSet.has(bracketState.champion);
+    if (!showingWin) return;
+    winJingleArmed.current = false;
+    playWinJingle();
+  }, [
+    bracketState,
+    screen,
+    playTab,
+    mode,
+    archiveReadOnly,
+    tournament,
+    matchView,
+    betIdSet,
+  ]);
   const canSimulateAll = hasSimulateAllUnlock(economy);
   const round1Pending =
     discovered.length >= ROUND1_SKIP_SKINS && tournament?.simulated && tournament.bracket

@@ -2650,6 +2650,39 @@
   white-space: pre-wrap;
 }
 
+.trail-log-line.is-override,
+.trail-screen.is-playing .trail-log-line.is-override {
+  font-size: 1.15em;
+  font-weight: 800;
+  line-height: 1.35;
+  background-image: linear-gradient(
+    90deg,
+    #ff5a5a 0%,
+    #ffb020 16%,
+    #ffe14a 32%,
+    #5dff8a 48%,
+    #4de4ff 64%,
+    #8b7cff 80%,
+    #ff5ad8 92%,
+    #ff5a5a 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: trail-override-rainbow 4.5s linear infinite;
+}
+
+@keyframes trail-override-rainbow {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+
 .trail-storm-status {
   font-weight: 700;
 }

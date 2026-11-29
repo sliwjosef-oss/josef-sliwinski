@@ -334,6 +334,7 @@ export async function playTrailMatch({
     campfireTurns: 0,
     vaultTurns: 0,
     kegTurns: 0,
+    skipStormTick: false,
     bonusWeebucks: 0,
     turn: 1,
     afk: {},
@@ -1704,7 +1705,10 @@ export async function playTrailMatch({
         rand() < BOSS_FIGHT_AMBUSH + S.damage / 1500
       ) {
         bossAmbushed = true;
+        const bossOutfits = lastEncounterOutfits.slice();
         if ((await bossThirdParty()) !== 'won') return Object.keys(S.squad).length ? 'fled' : 'lost';
+        lastEncounterOutfits = bossOutfits;
+        lastEncounterRef = null;
         log('With the other squad gone, you turn back to the boss!');
         emitEnemyStatus(enemy, hp, maxHp);
       }
@@ -2209,6 +2213,7 @@ export async function playTrailMatch({
     const bossSkins = pickOutfitsFromSeries(bySeries, BOSS_SERIES_KEYS, 1);
     const bossOutfit = bossSkins[0] || null;
     const bossLabel = encounterLabel(bossOutfit, 'a collab skin');
+    lastEncounterRef = null;
     lastEncounterOutfits = bossOutfit ? [bossOutfit] : [];
     log(`A BOSS (${bossLabel}) is guarding a vault full of loot!`);
     emitVisual({
@@ -2688,6 +2693,7 @@ export async function playTrailMatch({
     if (pickItem === 'Shield Keg') {
       useItem(pickItem);
       S.kegTurns = 2;
+      S.skipStormTick = true;
       log(
         'You tap a Shield Keg. It takes 2 turns to finish. The Storm keeps moving, and someone might crash it.',
       );
@@ -2850,6 +2856,17 @@ export async function playTrailMatch({
     S.stormMult = 1;
   };
 
+  const applyStormTick = () => {
+    if (!S.skipStormTick) {
+      stormTick();
+      return;
+    }
+    S.skipStormTick = false;
+    if (S.stormDistance >= 2 && S.fortressTurns <= 0 && !has('Rift-To-Go')) {
+      log('The Shield Keg was just tapped, so the Storm does not hit this turn.');
+    }
+  };
+
   log('='.repeat(40));
   log('BATTLE BUS TRAIL');
   log(`Survive the island. Outlast ${LOBBY_NPCS} other players. Win.`);
@@ -2976,13 +2993,13 @@ export async function playTrailMatch({
     if (squadAlive() && rivalsLeft() > 0) {
       eliminateOthers(elims * (S.overrides.fasterStorm ? 2 : 1));
       stormShrinkCheck();
-      stormTick();
+      applyStormTick();
       await removeEliminated();
       overdriveHeal();
       afkTick();
     } else if (squadAlive()) {
       stormShrinkCheck();
-      stormTick();
+      applyStormTick();
       await removeEliminated();
       overdriveHeal();
       afkTick();

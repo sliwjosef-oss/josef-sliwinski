@@ -333,8 +333,8 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             <strong>Rest</strong> — use a healing item, or search for heals. Both can still draw the
             Storm. Medkits add +100 HP to one squad member you pick, and they do not add shield. Shield Potions
             add +50 shield to one member. A Shield Keg is Epic. It takes 2 turns to pour +100 shield
-            for everyone. The Storm can catch up while you wait, and an ambush halfway through cuts
-            it to +50 shield.
+            for everyone. The Storm hits on those 2 turns, not the turn you tap it. It can still catch
+            up while you wait, and an ambush halfway through cuts it to +50 shield.
             Slurp Juice, found in chests (about 4%), fills one member's health and shield. Chug
             Splash heals every living squad member, sidekick included, for +20 total — HP first,
             then any leftover fills shield (for example 94 HP gets +6 HP and +14 shield). Chug
