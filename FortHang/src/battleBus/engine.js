@@ -205,6 +205,20 @@ export async function playTrailMatch({
     ],
     count: LOBBY_NPCS,
   });
+  if (hardMode && lobby.length) {
+    const full = lobby.filter((squad) => squad.members.length >= 4);
+    const turboSquad = pick(full.length ? full : lobby);
+    turboSquad.turbo = true;
+    turboSquad.type = 'Sweats';
+    const others = lobby.filter((squad) => squad !== turboSquad && squad.members.length >= 4);
+    const want = Math.min(others.length, randInt(3, 5));
+    const chosen = new Set([...others].sort(() => rand() - 0.5).slice(0, want).map((squad) => squad.id));
+    for (const squad of lobby) {
+      if (squad === turboSquad) continue;
+      if (chosen.has(squad.id)) squad.type = 'Sweats';
+      else if (squad.type === 'Sweats') squad.type = 'Normal players';
+    }
+  }
   if (botOutfits.length) {
     const blocked = new Set(names);
     const pets = botOutfits.filter(
@@ -750,7 +764,7 @@ export async function playTrailMatch({
     if (endgameNoted || S.playersLeft > ENDGAME_LOCK) return;
     endgameNoted = true;
     log(
-      'Only 10 players left. From here, the others only go down if you attack them — or they ambush you. Ambushes are much more common now.',
+      'Only 10 players left. Other squads still drop, but slowly, until one squad is left with you. The biggest squad almost never loses anyone. Ambushes are much more common now.',
     );
   };
   const inFinalCircle = () => S.playersLeft <= ENDGAME_LOCK;
@@ -779,13 +793,26 @@ export async function playTrailMatch({
     member.death = death || { kind: 'fall' };
     return true;
   };
+  const FINAL_CIRCLE_ELIM_CHANCE = 0.4;
+  const FINAL_CIRCLE_BIG_SQUAD_CHANCE = 0.02;
   const eliminateOthers = (n, { fromFight = false, preferSquadId = null } = {}) => {
-    if (!fromFight && S.playersLeft <= ENDGAME_LOCK) return;
     const alive = Object.keys(S.squad).length;
     const lobbyAlive = countLobbyAlive(lobby);
+    let spareLargestChance = 0;
     if (!fromFight) {
-      const maxKill = Math.max(0, lobbyAlive - Math.max(0, ENDGAME_LOCK - alive));
-      n = Math.min(n, maxKill);
+      const enemySquads = livingSquads(lobby, 1);
+      if (inFinalCircle()) {
+        if (enemySquads.length <= 1) {
+          syncPlayersLeft();
+          return;
+        }
+        const elimChance = S.overrides.fasterStorm ? 0.75 : FINAL_CIRCLE_ELIM_CHANCE;
+        n = rand() < elimChance ? 1 : 0;
+        spareLargestChance = FINAL_CIRCLE_BIG_SQUAD_CHANCE;
+      } else {
+        const maxKill = Math.max(0, lobbyAlive - Math.max(0, ENDGAME_LOCK - alive));
+        n = Math.min(n, maxKill);
+      }
     }
     if (n <= 0) {
       syncPlayersLeft();
@@ -798,6 +825,7 @@ export async function playTrailMatch({
       offscreen: !fromFight,
       stormDeathChance:
         !fromFight && S.overrides.fasterStorm ? FASTER_STORM_DEATH_CHANCE : undefined,
+      spareLargestChance,
     });
     syncPlayersLeft();
   };
@@ -2842,12 +2870,9 @@ export async function playTrailMatch({
     if (gift) give(gift, { broughtBy: sidekick });
   }
   if (hardMode && lobby.length) {
-    const full = lobby.filter((squad) => squad.members.length >= 4);
-    const turboSquad = pick(full.length ? full : lobby);
-    turboSquad.turbo = true;
-    turboSquad.type = 'Sweats';
+    const extraSweats = lobby.filter((squad) => squad.type === 'Sweats' && !squad.turbo).length;
     log(
-      'HARD MODE. One squad on the island is turbo sweats: 1.5× health, 1.5× damage, and only your squad can eliminate them.',
+      `HARD MODE. One squad on the island is turbo sweats: 1.5× health, 1.5× damage, and only your squad can eliminate them. ${extraSweats} other squads are sweats.`,
     );
   }
   const typeTally = { Sweats: 0, 'Normal players': 0, Bots: 0 };

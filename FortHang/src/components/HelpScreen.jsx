@@ -293,7 +293,7 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             or skin XP. Play 100 games of Battle Bus Trail to unlock Hard Mode. It is the same run,
             except one squad becomes turbo sweats: 1.5× health, 1.5× damage, and only your squad
             can eliminate them. Cars, other squads, and the Storm do not hurt them. They still fall
-            one player at a time.
+            one player at a time. Hard Mode also has 3 to 5 other sweat squads besides that turbo squad.
           </li>
           <li>
             <strong>Event images</strong> — encounters show skin icons from Anime Legends, Anime
@@ -407,11 +407,13 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             fall damage, and explosions have a high chance to eliminate an enemy player.
           </li>
           <li>
-            <strong>Final 10</strong> — once 10 players are left, the others stop dying on their own
-            and teaming offers stop. They only go down if you attack them, or if they ambush you and
-            you win the fight. Ambushes jump sharply for looting and resting. Booking it is a
-            guaranteed ambush, unless a Launch Pad flies you over it, and anyone you run into usually
-            shoots first. Safer route still only takes the Storm tick.
+            <strong>Final 10</strong> — once 10 players are left, other squads still lose players, but
+            much more slowly, until one other squad is left besides yours. The largest squad, usually
+            sweats, only has a 2% chance to lose a player on those drops. Teaming offers stop. They
+            also go down if you attack them, or if they ambush you and you win the fight. Ambushes
+            jump sharply for looting and resting. Booking it is a guaranteed ambush, unless a Launch
+            Pad flies you over it, and anyone you run into usually shoots first. Safer route still
+            only takes the Storm tick.
           </li>
         </ul>
       </section>

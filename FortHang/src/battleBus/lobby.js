@@ -138,6 +138,19 @@ export function livingSquads(lobby = [], minAlive = 1) {
   return lobby.filter((squad) => aliveCount(squad) >= minAlive);
 }
 
+/** The squad with the most living members. Ties go to sweats, then a turbo squad. */
+export function largestLivingSquad(lobby = []) {
+  const living = livingSquads(lobby, 1);
+  if (!living.length) return null;
+  const max = Math.max(...living.map((squad) => aliveCount(squad)));
+  const tied = living.filter((squad) => aliveCount(squad) === max);
+  tied.sort((a, b) => {
+    const rank = (squad) => (squad.type === 'Sweats' ? 2 : 0) + (squad.turbo ? 1 : 0);
+    return rank(b) - rank(a) || a.id - b.id;
+  });
+  return tied[0];
+}
+
 export function soloEnemyType(squadType) {
   if (squadType === 'Bots') return 'Solo bot';
   if (squadType === 'Sweats') return 'Solo sweat';
@@ -211,6 +224,7 @@ export function killLobbyMembers(
     killerOutfit = null,
     offscreen = true,
     stormDeathChance = OFFSCREEN_FALL_CHANCE,
+    spareLargestChance = 0,
   } = {},
 ) {
   const killed = [];
@@ -253,9 +267,12 @@ export function killLobbyMembers(
   }
 
   while (remaining > 0) {
+    const biggest = spareLargestChance > 0 ? largestLivingSquad(lobby) : null;
+    const spareBiggest = biggest && rand() >= spareLargestChance;
     const candidates = [];
     for (const squad of lobby) {
       if (protectedSquad(squad)) continue;
+      if (spareBiggest && squad.id === biggest.id) continue;
       for (const member of aliveMembers(squad)) {
         candidates.push([member, deathWeight(squad, member, place ?? playersLeft), squad]);
       }
