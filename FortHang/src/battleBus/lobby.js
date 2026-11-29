@@ -115,6 +115,10 @@ export function buildLobby({ outfits = [], excludeNames = [], excludeIds = [], c
       });
     }
   }
+  if (squads.length && !squads.some((squad) => squad.type === 'Sweats')) {
+    const full = squads.filter((squad) => squad.members.length >= 4);
+    pick(full.length ? full : squads).type = 'Sweats';
+  }
   return squads;
 }
 

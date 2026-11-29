@@ -281,8 +281,8 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           </li>
           <li>
             <strong>Enemy type</strong> — you can see who showed up, but not whether they are bots,
-            players, or sweats. The fight panel says Type: ???. A Read is only a guess and can be
-            wrong.
+            players, or sweats. Every lobby has at least one sweat squad. The fight panel says
+            Type: ???. A Read is only a guess and can be wrong.
           </li>
           <li>
             <strong>Trail runs</strong> — {BASE_DAILY_TRAIL_RUNS} per day by default (shop can raise

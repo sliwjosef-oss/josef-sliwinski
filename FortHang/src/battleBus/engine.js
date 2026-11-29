@@ -1913,7 +1913,7 @@ export async function playTrailMatch({
     }
   };
 
-  const combatBoth = async (left, right) => {
+  const combatBoth = async (left, right, opener = 'You crash the fight! Pick a side each round.') => {
     try {
     S.fortRounds = 0;
     S.boogieRounds = 0;
@@ -1922,7 +1922,7 @@ export async function playTrailMatch({
     S.turretRounds = 0;
     S.burnDamage = 0;
     clearShock();
-    log('You crash the fight! Pick a side each round.');
+    log(opener);
     emitThirdParty(left, right);
     let focus = left.hp > 0 ? left : right;
     while (Object.keys(S.squad).length && (left.hp > 0 || right.hp > 0)) {
@@ -2085,18 +2085,18 @@ export async function playTrailMatch({
         await combat(enemyB, hpB, true, 0, false);
       }
     } else if (pickOpt === 'Wait it out') {
-      if (left && right && rand() < 0.3) {
-        if (!left.squad?.turbo) {
-          left.hp = Math.floor(left.maxHp * (0.45 + rand() * 0.25));
-          dropChunks(left, { attacker: right });
-        }
-        if (!right.squad?.turbo) {
-          right.hp = Math.floor(right.maxHp * (0.45 + rand() * 0.25));
-          dropChunks(right, { attacker: left });
-        }
+      if (left && right && rand() < 0.5) {
+        const shooters = [...(left.members || []), ...(right.members || [])].filter((member) => member?.alive);
+        log(
+          shooters.length === 8
+            ? 'They both spotted you watching the fight! All 8 open fire on you!'
+            : `They both spotted you watching the fight! All ${shooters.length} of them open fire on you!`,
+        );
         emitThirdParty(left, right);
-        log('They both spotted you watching the fight! Both squads turn their guns on you!');
-        await combatBoth(left, right);
+        await enemyAttacks(left.enemy, 0, left.members);
+        if (Object.keys(S.squad).length) await enemyAttacks(right.enemy, 0, right.members);
+        if (!Object.keys(S.squad).length) return;
+        await combatBoth(left, right, 'Both squads are on you. Pick a side each round.');
         return;
       }
       if (S.playersLeft <= ENDGAME_LOCK) {
