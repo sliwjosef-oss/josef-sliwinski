@@ -192,6 +192,20 @@ function MenuLinks({
   );
 }
 
+function hyphenChunks(segment) {
+  const pieces = [];
+  let current = '';
+  for (const char of segment) {
+    current += char;
+    if (char === '-') {
+      pieces.push(current);
+      current = '';
+    }
+  }
+  if (current) pieces.push(current);
+  return pieces.length ? pieces : [segment];
+}
+
 function WordDisplay({ word, guessedLetters }) {
   const words = word.split(' ');
 
@@ -199,9 +213,13 @@ function WordDisplay({ word, guessedLetters }) {
     <div className="word-display" aria-label="Guessed word">
       {words.map((segment, wordIndex) => (
         <span key={`word-${wordIndex}`} className="word-group">
-          {segment.split('').map((char, charIndex) =>
-            renderWordChar(char, `${wordIndex}-${charIndex}-${char}`, guessedLetters)
-          )}
+          {hyphenChunks(segment).map((piece, pieceIndex) => (
+            <span key={`piece-${pieceIndex}`} className="word-chunk">
+              {piece.split('').map((char, charIndex) =>
+                renderWordChar(char, `${wordIndex}-${pieceIndex}-${charIndex}-${char}`, guessedLetters)
+              )}
+            </span>
+          ))}
         </span>
       ))}
     </div>
