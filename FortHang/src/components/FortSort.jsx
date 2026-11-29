@@ -1578,7 +1578,7 @@ export default function FortSort({
     }
     const nextEconomy = pointsGain > 0 ? addPoints(pointsGain, economyState) : economyState;
     if (nextEconomy !== economy) onEconomyChange(nextEconomy);
-    if (bettingNote) noteBettingResult(bettingNote);
+    if (bettingNote) noteBettingResult(bettingNote, { sidekicks });
     const next = {
       ...run,
       history: result.history,

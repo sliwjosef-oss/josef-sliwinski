@@ -894,7 +894,7 @@ export default function BattleBusTrail({
         setScreen('result');
         setEventVisual(null);
         setFieldMenu(null);
-        noteTrailResult(match);
+        noteTrailResult(match, { sidekicks });
         return;
       }
 
@@ -919,7 +919,7 @@ export default function BattleBusTrail({
       }
       const xpResult = awardXpAmounts(skinLevels, xpAwards);
       onSkinLevelsChange?.(xpResult.levels);
-      noteTrailResult(match);
+      noteTrailResult(match, { sidekicks });
 
       setResult({
         ...match,

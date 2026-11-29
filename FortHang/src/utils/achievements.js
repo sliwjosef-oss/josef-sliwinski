@@ -128,6 +128,22 @@ function applyReward(achievement, economy, sidekicks) {
   return { economy: next, icon };
 }
 
+function grantUnlockedSidekicks(economy, sidekicks) {
+  if (!sidekicks?.length) return { economy, granted: false };
+  const state = ensureState();
+  let next = economy;
+  let granted = false;
+  for (const achievement of ACHIEVEMENTS) {
+    if (achievement.reward?.type !== 'sidekick') continue;
+    if (!state.unlocked.includes(achievement.id)) continue;
+    const match = sidekickReward(sidekicks, achievement.reward.name);
+    if (!match.id || (next.ownedSidekickIds || []).includes(match.id)) continue;
+    next = grantSidekickById(match.id, next);
+    granted = true;
+  }
+  return { economy: next, granted };
+}
+
 function popupPayload(achievement, icon) {
   return {
     id: achievement.id,
@@ -187,7 +203,9 @@ export function checkAchievements(extra = {}) {
         unlockedNow.push(popupPayload(achievement, applied.icon));
       }
     }
-    if (unlockedNow.length) {
+    const repaired = grantUnlockedSidekicks(economy, extra.sidekicks);
+    economy = repaired.economy;
+    if (unlockedNow.length || repaired.granted) {
       window.dispatchEvent(
         new CustomEvent('forthang-achievements', {
           detail: { unlocked: unlockedNow, economy },

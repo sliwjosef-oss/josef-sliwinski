@@ -98,7 +98,7 @@ function App() {
         if (!res.ok) throw new Error('Failed to load outfit data');
         return res.json();
       }),
-      fetch(`${import.meta.env.BASE_URL}sidekicks.json?v=3`, { cache: 'no-store' }).then((res) => {
+      fetch(`${import.meta.env.BASE_URL}sidekicks.json?v=4`, { cache: 'no-store' }).then((res) => {
         if (!res.ok) throw new Error('Failed to load sidekick data');
         return res.json();
       }),

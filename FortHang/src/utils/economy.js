@@ -622,6 +622,7 @@ export const RARE_SIDEKICK_NAMES = new Set([
   'Dante',
   'Snowball',
   'Mr. PB',
+  'Puss in Boots',
 ]);
 
 /** Ultra rare sidekicks (1% roll tier). */

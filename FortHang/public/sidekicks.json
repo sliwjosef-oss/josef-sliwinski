@@ -38,7 +38,7 @@
   {
     "id": "Companion_RoseBruin",
     "number": 4,
-    "name": "Cuddle Team Jr. ",
+    "name": "Cuddle Team Jr.",
     "description": "Little body, big hugs.",
     "releaseText": "Introduced in Chapter 6, Season 6.",
     "series": null,
@@ -1053,6 +1053,18 @@
     "setName": null,
     "added": "2026-11-12T13:09:30Z",
     "icon": "https://fortnite-api.com/images/cosmetics/br/companion_fuzzysock/smallicon.png",
+    "rarityApi": "uncommon"
+  },
+  {
+    "id": "Companion_MarlinYeast",
+    "number": 89,
+    "name": "Puss in Boots",
+    "description": "Fear him, if you dare!",
+    "releaseText": "Introduced in Chapter 7, Season 5.",
+    "series": null,
+    "setName": "Puss in Boots",
+    "added": "2026-11-25T14:00:36Z",
+    "icon": "https://fortnite-api.com/images/cosmetics/br/companion_marlinyeast/smallicon.png",
     "rarityApi": "uncommon"
   }
 ]
