@@ -12,6 +12,7 @@ export const SERIES_GROUPS = [
   { key: 'wwe-legends', label: 'WWE Legends' },
   { key: 'other-collab-skins', label: 'Other Collab Skins' },
   { key: 'general-collaborations', label: 'General Collaborations' },
+  { key: 'golden-series', label: 'Golden Series' },
   { key: 'nfl', label: 'NFL' },
   { key: 'anime-originals', label: 'Anime Originals' },
   { key: 'nanners', label: 'Nanners' },
@@ -572,7 +573,6 @@ const ANIME_ORIGINALS_OUTFIT_NAMES = new Set([
   'Ready Penny',
   'Ricochet Rox',
   'Charlotte-Sensei',
-  'Gilded Charlotte-Sensei',
 ]);
 
 const WWE_OUTFIT_NAMES = new Set([
@@ -609,7 +609,6 @@ const JONESEYS_OUTFIT_NAMES = new Set([
   'Ranger',
   'Captain Jones',
   'Buccaneer Brigand Jones',
-  'Gilded Buccaneer Jones',
   'Vengeance Jones',
   'Championship Jonesy',
   'Jones Unchained',
@@ -1007,13 +1006,8 @@ const ICON_OUTFIT_NAMES = new Set([
   'Champion Loserfruit',
   'Champion Bugha',
   'Inoxtag',
-  'Solid Gold Miku',
-  'Solid Gold Lil Uzi Vert',
-  'Solid Gold Rugahand',
   'Pink Star Lil Uzi Vert',
   'Rocky Rugahand',
-  'Solid Gold A$AP Rocky',
-  'Solid Gold Kasane Teto',
 ]);
 
 const THE_UNSEEN_OUTFIT_NAMES = new Set([
@@ -1873,7 +1867,6 @@ const THE_UNDERGROUND_OUTFIT_NAMES = new Set([
   'Shadow Blade Hope',
   'Rival Hope',
   'Treasure Hunter Hope',
-  'Gilded Hunter Hope',
   'Nisha',
   'Starr Oakley',
   'Blair',
@@ -2003,6 +1996,7 @@ export function isGamingLegendOutfit(outfit) {
 }
 
 export function getCatalogueSeriesKey(outfit) {
+  if (String(outfit.series ?? '').toLowerCase().includes('golden')) return 'golden-series';
   if (ANIME_OUTFIT_NAMES.has(outfit.name)) return 'anime-legends';
   if (CARTOON_OUTFIT_NAMES.has(outfit.name)) return 'cartoon';
   if (TV_OUTFIT_NAMES.has(outfit.name)) return 'tv-legends';

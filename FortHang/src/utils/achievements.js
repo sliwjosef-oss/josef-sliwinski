@@ -68,6 +68,7 @@ function measure(state, extra = {}) {
     playerKills: state.playerKills,
     sweatKills: state.sweatKills,
     musicTracks: countPlayableTracks(loadEconomy().ownedMusicIds),
+    achievementCount: state.unlocked.length,
     flags: state.flags,
   };
 }
@@ -85,6 +86,7 @@ function currentFor(achievement, stats) {
   if (achievement.kind === 'shop' || achievement.kind === 'shop-all') return stats.shopOwned;
   if (achievement.kind === 'sidekicks') return stats.sidekickKinds;
   if (achievement.kind === 'music') return stats.musicTracks;
+  if (achievement.kind === 'achievement-count') return stats.achievementCount;
   return stats.flags[achievement.flag] ? 1 : 0;
 }
 
@@ -234,6 +236,14 @@ export function noteTrailResult(match, extra = {}) {
   state.botKills += Math.max(0, Math.floor(Number(match?.stats?.botKills) || 0));
   state.playerKills += Math.max(0, Math.floor(Number(match?.stats?.playerKills) || 0));
   state.sweatKills += Math.max(0, Math.floor(Number(match?.stats?.sweatKills) || 0));
+  const matchKills = Math.max(
+    0,
+    Math.floor(Number(match?.stats?.matchKills) || 0) ||
+      Math.floor(Number(match?.stats?.botKills) || 0) +
+        Math.floor(Number(match?.stats?.playerKills) || 0) +
+        Math.floor(Number(match?.stats?.sweatKills) || 0),
+  );
+  if (matchKills >= 20) state.flags.trailTwentyKills = true;
   saveAchievementState(state);
   return checkAchievements(extra);
 }

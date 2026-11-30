@@ -29,6 +29,8 @@ import {
   MAX_SKIN_LEVEL,
   awardXpAmounts,
   getSkinLevel,
+  levelFromXp,
+  xpProgress,
   getTrailFightDamageResist,
   getTrailDamageMultiplier,
   getTrailStartHp,
@@ -87,6 +89,63 @@ function formatTrailLogLine(line) {
     remaining = remaining.slice(earliest + match.length);
   }
   return nodes;
+}
+
+function TrailXpBars({ result, outfits }) {
+  const awards = result?.squadXp || [];
+  if (!awards.length) {
+    return <p className="hint">For Fun runs do not award skin XP.</p>;
+  }
+  const outfitsById = new Map(outfits.map((outfit) => [outfit.id, outfit]));
+  const levels = result.levelsAfter || {};
+  return (
+    <ol className="placements-list trail-xp-list">
+      {awards.map(({ id, earned }) => {
+        const outfit = outfitsById.get(id);
+        const progress = xpProgress(levels, id);
+        const prevLevel = earned > 0 ? levelFromXp(Math.max(0, progress.xp - earned)) : progress.level;
+        const leveledUp = earned > 0 && progress.level > prevLevel;
+        const maxed = progress.next == null;
+        const fill = maxed
+          ? 100
+          : Math.max(0, Math.min(100, (progress.intoLevel / progress.needed) * 100));
+        return (
+          <li key={id} className="placement-row">
+            <span className="placement-skin">
+              <SkinThumb outfit={outfit} />
+              <span className="placement-skin-body">
+                <span className="placement-skin-top">
+                  <span className="placement-skin-name">{outfit?.name ?? id}</span>
+                  {earned > 0 ? <span className="placement-level">Lv {progress.level}</span> : null}
+                  {leveledUp ? <span className="level-up-sign">Level up!</span> : null}
+                </span>
+                {earned > 0 ? (
+                  <>
+                    <span
+                      className="xp-bar"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={maxed ? progress.xp : progress.needed}
+                      aria-valuenow={maxed ? progress.xp : progress.intoLevel}
+                      aria-label={maxed ? `Level ${progress.level}, max level` : `Level ${progress.level}`}
+                    >
+                      <span className="xp-bar-fill" style={{ width: `${fill}%` }} />
+                    </span>
+                    <span className="placement-xp-line">
+                      <span className="placement-xp">+{earned} XP</span>
+                      <span className="placement-xp-progress">
+                        {maxed ? 'Max' : `${progress.intoLevel} / ${progress.needed}`}
+                      </span>
+                    </span>
+                  </>
+                ) : null}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 function SkinThumb({ outfit }) {
@@ -709,6 +768,7 @@ export default function BattleBusTrail({
       window.alert('For Fun mode is locked. Unlock it in the Shop for 5000 weebucks.');
       return;
     }
+    const runHardMode = hardMode && hardModeUnlocked;
     if (hardMode && !hardModeUnlocked) {
       window.alert('Hard Mode is locked. Play 100 games of Battle Bus Trail to unlock it.');
       return;
@@ -855,7 +915,7 @@ export default function BattleBusTrail({
         unlockedBossItems: getTrailUnlockedBossItems(runEconomy),
         unlockedEvents: getTrailUnlockedEvents(runEconomy),
         forFun,
-        hardMode: hardMode && hardModeUnlocked,
+        hardMode: runHardMode,
         log,
         choose,
         onSquadUpdate: (update) => {
@@ -904,6 +964,7 @@ export default function BattleBusTrail({
           survivors: survivorCount,
           fallen: fallenCount,
           bonusWeebucks: match.bonusWeebucks || 0,
+          hardMode: runHardMode,
         },
         runEconomy,
       );
@@ -911,9 +972,10 @@ export default function BattleBusTrail({
 
       const xpAwards = [];
       const squadXp = [];
+      const xpMult = runHardMode ? 2 : 1;
       for (const outfit of party) {
         const survived = survivorNames.has(outfit.name);
-        const amount = survived ? TRAIL_SURVIVOR_XP : TRAIL_FALLEN_XP;
+        const amount = (survived ? TRAIL_SURVIVOR_XP : TRAIL_FALLEN_XP) * xpMult;
         xpAwards.push({ id: outfit.id, amount });
         squadXp.push({ id: outfit.id, earned: amount });
       }
@@ -1121,6 +1183,15 @@ export default function BattleBusTrail({
               >
                 Players
               </button>
+              {screen === 'result' ? (
+                <button
+                  type="button"
+                  className={fieldMenu === 'xp' ? 'is-active' : ''}
+                  onClick={() => setFieldMenu('xp')}
+                >
+                  XP
+                </button>
+              ) : null}
               <button type="button" className="trail-field-close" onClick={() => setFieldMenu(null)}>
                 Close
               </button>
@@ -1150,6 +1221,10 @@ export default function BattleBusTrail({
                 ) : (
                   <p className="hint">Your pack is empty.</p>
                 )}
+              </div>
+            ) : fieldMenu === 'xp' ? (
+              <div className="trail-field-body is-xp">
+                <TrailXpBars result={result} outfits={outfits} />
               </div>
             ) : (
               <div className="trail-field-body">

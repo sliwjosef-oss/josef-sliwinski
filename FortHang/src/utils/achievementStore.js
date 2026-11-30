@@ -12,6 +12,7 @@ const FLAGS = [
   'betOnePoint',
   'betSecond',
   'betHardWin',
+  'trailTwentyKills',
 ];
 
 export function defaultAchievementState() {

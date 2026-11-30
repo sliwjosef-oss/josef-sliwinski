@@ -50,6 +50,7 @@ export function getBaseDiceCount(outfit) {
   if (FIVE_STAR_NAMES.has(String(outfit.name || '').trim())) return 5;
   if (THREE_STAR_NAMES.has(outfit.name)) return 3;
   const series = getCatalogueSeriesKey(outfit);
+  if (series === 'golden-series') return 2;
   let dice = 2;
   if (ONE_DICE_SERIES.has(series)) dice = 1;
   else if (THREE_DICE_SERIES.has(series)) dice = 3;

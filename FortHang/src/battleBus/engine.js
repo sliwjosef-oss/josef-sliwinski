@@ -356,6 +356,7 @@ export async function playTrailMatch({
       botKills: 0,
       playerKills: 0,
       sweatKills: 0,
+      matchKills: 0,
     },
   };
 
@@ -1053,6 +1054,7 @@ export async function playTrailMatch({
   const noteYourKills = (enemy, count) => {
     const n = Math.max(0, Math.floor(Number(count) || 0));
     if (!n || enemy === 'Boss') return;
+    S.achievements.matchKills += n;
     if (enemy === 'Bots' || enemy === 'Solo bot') S.achievements.botKills += n;
     else if (isSweat(enemy)) S.achievements.sweatKills += n;
     else if (enemy === 'Normal players' || enemy === 'Solo player') S.achievements.playerKills += n;

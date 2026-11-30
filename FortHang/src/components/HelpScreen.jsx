@@ -71,7 +71,8 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
         <h2>Collecting skins</h2>
         <p>
           FortHang is hangman with Fortnite outfit names. Each round spends one skin attempt. You gain
-          1 attempt every 25 minutes, and unused attempts bank up to {DAILY_GUESS_BASE}. Achievements
+          1 attempt every 30 minutes, and unused attempts bank up to {DAILY_GUESS_BASE}. FortHang shop
+          upgrades can lower that timer by 1 minute at a time, down to 10 minutes. Achievements
           can raise that cap to 60, 70, or 80. Shop packs add attempts immediately, even past the cap.
           Wins and losses both use an attempt.
         </p>
@@ -109,7 +110,7 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           <strong>Battle Bus Trail</strong> also pays weebucks at the end of a ranked run:{' '}
           {TRAIL_SURVIVOR_PAYOUT} per surviving squad member and {TRAIL_FALLEN_PAYOUT} per fallen
           member (sidekick counts). Shop upgrades can raise those to {TRAIL_SURVIVOR_PAYOUT_TIER1} /{' '}
-          {TRAIL_FALLEN_PAYOUT_TIER1}. For Fun runs award no weebucks.
+          {TRAIL_FALLEN_PAYOUT_TIER1}. Hard Mode doubles that payout. For Fun runs award no weebucks.
         </p>
         <p>
           Spend weebucks in the Shop on more hangman attempts, sidekick rolls, betting upgrades,
@@ -119,14 +120,19 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
 
       <section id="help-shop" className="help-section">
         <h2>Shop</h2>
-        <p>The Shop has five kinds of purchases:</p>
+        <p>The Shop has six kinds of purchases:</p>
         <ul>
           <li>
             <strong>Skin attempt packs</strong> — add hangman attempts immediately. Free attempts still
-            refill by 1 every 25 minutes up to your cap.
+            refill by 1 every 30 minutes up to your cap. FortHang upgrades can lower that timer.
           </li>
           <li>
             <strong>Sidekick rolls</strong> — random sidekick pulls, including rares and ultra-rares.
+          </li>
+          <li>
+            <strong>FortHang</strong> — the attempt timer starts at 30 minutes. Buy the reductions in
+            order, from 29 minutes (500 weebucks) down to 10 minutes (10000 weebucks). Each one cuts
+            the timer by 1 minute.
           </li>
           <li>
             <strong>Betting upgrades</strong> — permanently unlock better Betting tools and
@@ -140,8 +146,9 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           </li>
           <li>
             <strong>Music</strong> — the tab appears once Music is unlocked on the main menu. Season
-            Ends Tonight, Under Broken Skin, A Blade of Frozen Fire, Heartbeat in the Arcade, Crates
-            and the Stoop, and Perfect Despair each cost 2000 weebucks. Preview starts 20 seconds into the song, fades in,
+            Ends Tonight, Under Broken Skin, Heartbeat in the Arcade, Crates and the Stoop, One More
+            Drop, Fists Clenched High, Gilded Iron Hymn, Thunder on the High Plateau, and Before The
+            Map Gets Old each cost 500 weebucks. Preview starts 20 seconds into the song, fades in,
             and plays for 30 seconds. Concrete Pressure and
             Break the Perimeter are already in the lobby list. Other songs are unlocked through
             Achievements.
@@ -182,7 +189,8 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
               {HARD_FIELD_BONUS_DICE} extra dice. One rival bet is chosen per super bet. Rivals roll{' '}
               {HARD_RIVAL_BONUS_DICE} extra dice instead, and reroll anything under {HARD_RIVAL_MIN_ROLL}.
               Round payouts are ×{HARD_MODE_PAYOUT_MULT}, or ×{HARD_RIVAL_PAYOUT_MULT} when your bet or
-              super bet beats a rival.
+              super bet beats a rival. The tournament-win bonus and skin XP are also ×
+              {HARD_MODE_PAYOUT_MULT}. A super bet still doubles XP on top of that.
             </li>
           ) : null}
         </ul>
@@ -192,7 +200,7 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             <strong>1</strong> — Other, General Collaborations, Sports, and OG Soldiers
           </li>
           <li>
-            <strong>2</strong> — default, including the other catalogue groups
+            <strong>2</strong> — Golden Series, and the default for the other catalogue groups
           </li>
           <li>
             <strong>3</strong> — DC, Icon, Other Collab Skins, Marvel, and Star Wars; also{' '}
@@ -294,6 +302,7 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             except one squad becomes turbo sweats: 1.5× health, 1.5× damage, and only your squad
             can eliminate them. Cars, other squads, and the Storm do not hurt them. They still fall
             one player at a time. Hard Mode also has 3 to 5 other sweat squads besides that turbo squad.
+            Hard Mode pays double weebucks and double skin XP.
           </li>
           <li>
             <strong>Event images</strong> — encounters show skin icons from Anime Legends, Anime
@@ -323,7 +332,7 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           <li>
             <strong>Shop</strong> — Trail upgrades cover storm and fight resist, daily runs, payouts,
             For Fun mode, boss loot packs (Bending, Lightsabers, Infinity Blade, Kamehameha, Mythic
-            Goldfish), Chug Jugs, and events (Legendary Supply Drop, Vending Machine, Floating
+            Goldfish), and events (Legendary Supply Drop, Vending Machine, Floating
             Island, Fishing Spot, and Slurp Barrel). Kill 100 sweats to unlock the Pirate Shop
             Access Token. It is ranked only: a rare chest find that adds 500 weebucks to that run's
             payout.
@@ -367,7 +376,10 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             action spends one, and whatever is left comes down when the fight ends. A Boogie Bomb makes the enemy dance
             for 2 rounds (they deal no damage); each squad member has a 10% chance to dance too.
             A Bush still makes you harder to spot, and it also blocks one sniper shot, then it's
-            used up. A Kneecapper is a Leekcapper 10% of the time. Same swing. Pack on the trail
+            used up. A Kneecapper stays out of loot until you kill 20 enemies in one Trail match.
+            Sweats, turbo sweats, bots, and players all count. A Kneecapper is a Leekcapper 10% of
+            the time. Same swing. A Chug Jug stays out of chests and boss loot until you defeat 1000
+            players. Pack on the trail
             screen opens your inventory (with item art) and the players list. Living players show
             up once you have seen them. The results screen also lists players still alive that you
             never met. Every player who dies is listed, even if you never met them, with their
@@ -422,7 +434,7 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
         <h2>Skin levels</h2>
         <p>
           Bet skins earn XP from tournament place at the end of a betting run. Super bets earn double
-          XP.
+          XP. Hard Mode doubles XP again, in Betting and on Battle Bus Trail.
         </p>
         <ul>
           <li>1st place: 200 XP</li>
@@ -437,6 +449,7 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
         <ul>
           <li>Survive the run: {TRAIL_SURVIVOR_XP} XP</li>
           <li>Fall during the run: {TRAIL_FALLEN_XP} XP</li>
+          <li>Hard Mode: double both of those</li>
         </ul>
         <p>
           Levels go from 0 to {MAX_SKIN_LEVEL}. Level 1 costs 100 XP. Each next level costs 100 XP

@@ -5,7 +5,8 @@ const STORAGE_KEY = 'fort-hang-economy-v1';
 
 export const DAILY_GUESS_BASE = 50;
 /** One free hangman attempt is added this often, up to the cap. */
-export const GUESS_REGEN_MS = 25 * 60 * 1000;
+export const GUESS_REGEN_BASE_MINUTES = 30;
+export const GUESS_REGEN_MS = GUESS_REGEN_BASE_MINUTES * 60 * 1000;
 export const GUESS_PACKS = [
   { id: 'guess-5', amount: 5, cost: 100 },
   { id: 'guess-50', amount: 50, cost: 500 },
@@ -271,13 +272,6 @@ export const TRAIL_SHOP_UNLOCKS = {
     label: 'Unlock Mythic Goldfish',
     blurb: 'Bosses can drop the Mythic Goldfish.',
   },
-  trailChugJug: {
-    id: 'trailChugJug',
-    cost: 1000,
-    items: ['Chug Jug'],
-    label: 'Unlock Chug Jug',
-    blurb: 'Chests can drop a Chug Jug. Boss loot can still drop them too.',
-  },
   trailStormResist10: {
     id: 'trailStormResist10',
     cost: 1000,
@@ -411,13 +405,59 @@ export const TRAIL_SHOP_ORDER = [
   'trailInfinity',
   'trailKamehameha',
   'trailGoldfish',
-  'trailChugJug',
   'trailLegendarySupplyDrop',
   'trailVendingMachine',
   'trailFloatingIsland',
   'trailFishingSpot',
   'trailSlurpBarrel',
 ];
+
+/** Hangman attempt timer. Default is 30 minutes. Each upgrade drops it by 1 minute, in order. */
+export const GUESS_TIMER_TIERS = [
+  { minutes: 29, cost: 500 },
+  { minutes: 28, cost: 600 },
+  { minutes: 27, cost: 700 },
+  { minutes: 26, cost: 800 },
+  { minutes: 25, cost: 1000 },
+  { minutes: 24, cost: 1200 },
+  { minutes: 23, cost: 1400 },
+  { minutes: 22, cost: 1600 },
+  { minutes: 21, cost: 1800 },
+  { minutes: 20, cost: 2000 },
+  { minutes: 19, cost: 2500 },
+  { minutes: 18, cost: 3000 },
+  { minutes: 17, cost: 3500 },
+  { minutes: 16, cost: 4000 },
+  { minutes: 15, cost: 5000 },
+  { minutes: 14, cost: 6000 },
+  { minutes: 13, cost: 7000 },
+  { minutes: 12, cost: 8000 },
+  { minutes: 11, cost: 9000 },
+  { minutes: 10, cost: 10000 },
+];
+
+export const FORTHANG_SHOP_UNLOCKS = Object.fromEntries(
+  GUESS_TIMER_TIERS.map((tier, index) => {
+    const id = `guessTimer${tier.minutes}`;
+    const previous = GUESS_TIMER_TIERS[index - 1];
+    return [
+      id,
+      {
+        id,
+        cost: tier.cost,
+        minutes: tier.minutes,
+        kind: 'guessTimer',
+        requires: previous ? `guessTimer${previous.minutes}` : null,
+        label: `Reduce the timer by 1 minute (${tier.minutes} minute timer)`,
+        blurb: `Hangman attempts refill every ${tier.minutes} minutes instead of ${
+          previous ? previous.minutes : GUESS_REGEN_BASE_MINUTES
+        }.`,
+      },
+    ];
+  }),
+);
+
+export const FORTHANG_SHOP_ORDER = GUESS_TIMER_TIERS.map((tier) => `guessTimer${tier.minutes}`);
 
 function defaultUnlocks() {
   return {
@@ -446,6 +486,7 @@ function defaultUnlocks() {
     trailForFun: false,
     runsCapsMigratedV2: true,
     bettingPayoutsDoubledV1: true,
+    guessRegenMinutes: GUESS_REGEN_BASE_MINUTES,
   };
 }
 
@@ -596,6 +637,12 @@ function normalizeUnlocks(unlocks) {
     runsCapsMigratedV2,
     bettingPayoutsDoubledV1,
     dailyGuessBase: [60, 70, 80].includes(unlocks.dailyGuessBase) ? unlocks.dailyGuessBase : DAILY_GUESS_BASE,
+    guessRegenMinutes:
+      Number.isInteger(Number(unlocks.guessRegenMinutes)) &&
+      Number(unlocks.guessRegenMinutes) >= 10 &&
+      Number(unlocks.guessRegenMinutes) <= GUESS_REGEN_BASE_MINUTES
+        ? Number(unlocks.guessRegenMinutes)
+        : GUESS_REGEN_BASE_MINUTES,
   };
 }
 
@@ -656,22 +703,33 @@ export function sidekickAsEntrant(sidekick) {
 
 const CST = 'America/Chicago';
 
-export const MUSIC_TRACK_COST = 2000;
+export const MUSIC_TRACK_COST = 500;
 
 /** Lobby songs sold in the Shop. Free songs stay available without a purchase. */
 export const MUSIC_SHOP_IDS = [
   'season-ends-tonight',
   'under-broken-skin',
-  'a-blade-of-frozen-fire',
   'heartbeat-in-the-arcade',
   'crates-and-the-stoop',
+  'one-more-drop',
+  'fists-clenched-high',
+  'gilded-iron-hymn',
+  'thunder-on-the-high-plateau',
+  'before-the-map-gets-old',
+];
+
+/** Songs that used to be sold, kept if already purchased, now earned from achievements. */
+const LEGACY_OWNED_MUSIC_IDS = [
+  'a-blade-of-frozen-fire',
   'perfect-despair',
+  'seamuss-forbidden-fork',
 ];
 
 function read() {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (!parsed || typeof parsed !== 'object') return defaultEconomy();
+    const unlocks = normalizeUnlocks(parsed.unlocks);
     return {
       points: Math.max(0, Number(parsed.points) || 0),
     ownedSidekickIds: Array.isArray(parsed.ownedSidekickIds)
@@ -680,16 +738,20 @@ function read() {
     ownedMusicIds: Array.isArray(parsed.ownedMusicIds)
       ? parsed.ownedMusicIds
           .map((id) => (id === 'between-the-rows' ? 'season-ends-tonight' : id))
-          .filter((id) => typeof id === 'string' && MUSIC_SHOP_IDS.includes(id))
+          .filter(
+            (id) =>
+              typeof id === 'string' &&
+              (MUSIC_SHOP_IDS.includes(id) || LEGACY_OWNED_MUSIC_IDS.includes(id)),
+          )
       : [],
-      daily: normalizeDaily(parsed.daily, normalizeUnlocks(parsed.unlocks).dailyGuessBase),
+      daily: normalizeDaily(parsed.daily, unlocks.dailyGuessBase, Date.now(), regenMsFor(unlocks)),
       dailyBetRuns: normalizeDailyBetRuns(parsed.dailyBetRuns),
       dailyTrailRuns: normalizeDailyTrailRuns(parsed.dailyTrailRuns),
       dailyLogin: normalizeDailyLogin(parsed.dailyLogin),
       dailyTrailSidekicks: normalizeDailyTrailSidekicks(parsed.dailyTrailSidekicks),
       weeklyBets: normalizeWeekly(parsed.weeklyBets),
       weeklyTrail: normalizeWeeklyTrail(parsed.weeklyTrail),
-      unlocks: normalizeUnlocks(parsed.unlocks),
+      unlocks,
     };
   } catch {
     return defaultEconomy();
@@ -721,7 +783,7 @@ function withFreshMeta(economy) {
   const unlocks = normalizeUnlocks(economy.unlocks);
   return {
     ...economy,
-    daily: normalizeDaily(economy.daily, unlocks.dailyGuessBase),
+    daily: normalizeDaily(economy.daily, unlocks.dailyGuessBase, Date.now(), regenMsFor(unlocks)),
     dailyBetRuns: normalizeDailyBetRuns(economy.dailyBetRuns),
     dailyTrailRuns: normalizeDailyTrailRuns(economy.dailyTrailRuns),
     dailyLogin: normalizeDailyLogin(economy.dailyLogin),
@@ -926,36 +988,43 @@ export function buyShopUnlock(unlockId, economy = loadEconomy()) {
   return { ok: true, economy: write(state) };
 }
 
-function reconcileGuessStock(daily, cap, now) {
+function reconcileGuessStock(daily, cap, now, regenMs = GUESS_REGEN_MS) {
   const stock = Math.max(0, Number(daily.stock) || 0);
   const updatedAt = Number(daily.updatedAt) || now;
   if (stock >= cap) return { stock, updatedAt };
   const elapsed = Math.max(0, now - updatedAt);
-  const gained = Math.floor(elapsed / GUESS_REGEN_MS);
+  const gained = Math.floor(elapsed / regenMs);
   if (gained <= 0) return { stock, updatedAt };
   const nextStock = Math.min(cap, stock + gained);
   return {
     stock: nextStock,
-    updatedAt: nextStock >= cap ? now : updatedAt + gained * GUESS_REGEN_MS,
+    updatedAt: nextStock >= cap ? now : updatedAt + gained * regenMs,
   };
 }
 
-function applyDaily(economy, now = Date.now()) {
-  return normalizeDaily(economy?.daily, normalizeUnlocks(economy?.unlocks).dailyGuessBase, now);
+function regenMsFor(unlocks) {
+  const minutes = Number(unlocks?.guessRegenMinutes) || GUESS_REGEN_BASE_MINUTES;
+  return minutes * 60 * 1000;
 }
 
-function normalizeDaily(daily, cap = DAILY_GUESS_BASE, now = Date.now()) {
+function applyDaily(economy, now = Date.now()) {
+  const unlocks = normalizeUnlocks(economy?.unlocks);
+  return normalizeDaily(economy?.daily, unlocks.dailyGuessBase, now, regenMsFor(unlocks));
+}
+
+function normalizeDaily(daily, cap = DAILY_GUESS_BASE, now = Date.now(), regenMs = GUESS_REGEN_MS) {
   const limit = Math.max(1, Number(cap) || DAILY_GUESS_BASE);
   if (daily && Number.isFinite(Number(daily.stock)) && daily.updatedAt != null) {
     return reconcileGuessStock(
       { stock: Number(daily.stock), updatedAt: Number(daily.updatedAt) },
       limit,
       now,
+      regenMs,
     );
   }
   const bonus = Math.max(0, Number(daily?.bonus) || 0);
   const used = Math.max(0, Number(daily?.used) || 0);
-  return reconcileGuessStock({ stock: Math.max(0, limit + bonus - used), updatedAt: now }, limit, now);
+  return reconcileGuessStock({ stock: Math.max(0, limit + bonus - used), updatedAt: now }, limit, now, regenMs);
 }
 
 function normalizeDailyBetRuns(dailyBetRuns) {
@@ -1102,7 +1171,7 @@ export function getMsUntilNextGuess(economy = loadEconomy(), now = Date.now()) {
   if (state.daily.stock >= state.unlocks.dailyGuessBase) return 0;
   const updatedAt = Number(state.daily.updatedAt) || now;
   const elapsed = Math.max(0, now - updatedAt);
-  return GUESS_REGEN_MS - (elapsed % GUESS_REGEN_MS);
+  return regenMsFor(state.unlocks) - (elapsed % regenMsFor(state.unlocks));
 }
 
 /** Persist any attempts that finished regenerating while the game was open. */
@@ -1124,7 +1193,8 @@ export function formatCountdown(ms) {
 
 export function loadEconomy() {
   const state = read();
-  state.daily = normalizeDaily(state.daily, normalizeUnlocks(state.unlocks).dailyGuessBase);
+  const unlocks = normalizeUnlocks(state.unlocks);
+  state.daily = normalizeDaily(state.daily, unlocks.dailyGuessBase, Date.now(), regenMsFor(unlocks));
   state.dailyBetRuns = normalizeDailyBetRuns(state.dailyBetRuns);
   state.dailyTrailRuns = normalizeDailyTrailRuns(state.dailyTrailRuns);
   state.dailyLogin = normalizeDailyLogin(state.dailyLogin);
@@ -1290,10 +1360,47 @@ export function isShopUnlockOwned(unlockId, economy = loadEconomy()) {
   return false;
 }
 
+export function isFortHangUnlockOwned(unlockId, economy = loadEconomy()) {
+  const item = FORTHANG_SHOP_UNLOCKS[unlockId];
+  if (!item) return false;
+  return normalizeUnlocks(economy.unlocks).guessRegenMinutes <= item.minutes;
+}
+
+export function isFortHangUnlockAvailable(unlockId, economy = loadEconomy()) {
+  const item = FORTHANG_SHOP_UNLOCKS[unlockId];
+  if (!item || isFortHangUnlockOwned(unlockId, economy)) return false;
+  if (!item.requires) return true;
+  return isFortHangUnlockOwned(item.requires, economy);
+}
+
+export function buyFortHangUnlock(unlockId, economy = loadEconomy()) {
+  const state = withFreshMeta(economy);
+  const item = FORTHANG_SHOP_UNLOCKS[unlockId];
+  if (!item) return { ok: false, reason: 'Unknown shop item.', economy: state };
+  if (isFortHangUnlockOwned(unlockId, state)) {
+    return { ok: false, reason: 'Already owned.', economy: state };
+  }
+  if (item.requires && !isFortHangUnlockOwned(item.requires, state)) {
+    const previous = FORTHANG_SHOP_UNLOCKS[item.requires];
+    return {
+      ok: false,
+      reason: `Buy the ${previous?.minutes ?? 'previous'} minute timer first.`,
+      economy: state,
+    };
+  }
+  if (state.points < item.cost) {
+    return { ok: false, reason: `Need ${item.cost} weebucks.`, economy: state };
+  }
+  state.points -= item.cost;
+  state.unlocks = { ...state.unlocks, guessRegenMinutes: item.minutes };
+  return { ok: true, economy: write(state) };
+}
+
 /** Permanent shop unlocks only (excludes consumable guess packs and sidekick rolls). */
 export function countPermanentShopUpgrades(economy = loadEconomy()) {
   const bettingIds = Object.keys(SHOP_UNLOCKS);
   const trailIds = Object.keys(TRAIL_SHOP_UNLOCKS);
+  const fortHangIds = Object.keys(FORTHANG_SHOP_UNLOCKS);
   let owned = 0;
   for (const id of bettingIds) {
     if (isShopUnlockOwned(id, economy)) owned += 1;
@@ -1301,10 +1408,13 @@ export function countPermanentShopUpgrades(economy = loadEconomy()) {
   for (const id of trailIds) {
     if (isTrailShopUnlockOwned(id, economy)) owned += 1;
   }
+  for (const id of fortHangIds) {
+    if (isFortHangUnlockOwned(id, economy)) owned += 1;
+  }
   for (const id of MUSIC_SHOP_IDS) {
     if (isMusicTrackOwned(id, economy)) owned += 1;
   }
-  return { owned, total: bettingIds.length + trailIds.length + MUSIC_SHOP_IDS.length };
+  return { owned, total: bettingIds.length + trailIds.length + fortHangIds.length + MUSIC_SHOP_IDS.length };
 }
 
 export function isShopUnlockAvailable(unlockId, economy = loadEconomy()) {
@@ -1698,12 +1808,13 @@ export function buyTrailShopUnlock(unlockId, economy = loadEconomy()) {
 }
 
 export function settleTrailPayout(
-  { survivors = 0, fallen = 0, bonusWeebucks = 0 },
+  { survivors = 0, fallen = 0, bonusWeebucks = 0, hardMode = false },
   economy = loadEconomy(),
 ) {
-  const survivorPay = getTrailSurvivorPayout(economy);
-  const fallenPay = getTrailFallenPayout(economy);
-  const bonus = Math.max(0, Math.floor(Number(bonusWeebucks) || 0));
+  const mult = hardMode ? HARD_MODE_PAYOUT_MULT : 1;
+  const survivorPay = getTrailSurvivorPayout(economy) * mult;
+  const fallenPay = getTrailFallenPayout(economy) * mult;
+  const bonus = Math.max(0, Math.floor(Number(bonusWeebucks) || 0)) * mult;
   const amount =
     Math.max(0, survivors) * survivorPay + Math.max(0, fallen) * fallenPay + bonus;
   return { amount, economy: addPoints(amount, economy), survivorPay, fallenPay, bonusWeebucks: bonus };

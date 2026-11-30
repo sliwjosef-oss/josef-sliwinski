@@ -106,6 +106,36 @@ export const MENU_TRACKS = [
     label: 'Perfect Despair',
     file: 'perfect_despair.mp3',
   },
+  {
+    id: 'one-more-drop',
+    label: 'One More Drop',
+    file: 'One_More_Drop.mp3',
+  },
+  {
+    id: 'seamuss-forbidden-fork',
+    label: "Seamus's Forbidden Fork",
+    file: 'Seamus_s_Forbidden_Fork.mp3',
+  },
+  {
+    id: 'fists-clenched-high',
+    label: 'Fists Clenched High',
+    file: 'Fists_Clenched_High.mp3',
+  },
+  {
+    id: 'gilded-iron-hymn',
+    label: 'Gilded Iron Hymn',
+    file: 'Gilded_Iron_Hymn.mp3',
+  },
+  {
+    id: 'thunder-on-the-high-plateau',
+    label: 'Thunder on the High Plateau',
+    file: 'Thunder_on_the_High_Plateau.mp3',
+  },
+  {
+    id: 'before-the-map-gets-old',
+    label: 'Before The Map Gets Old',
+    file: 'Before_The_Map_Gets_Old.mp3',
+  },
 ];
 
 let audio = null;

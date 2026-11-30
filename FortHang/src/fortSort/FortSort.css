@@ -2882,6 +2882,7 @@
 
 .trail-field-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.35rem;
   margin-bottom: 0.5rem;
 }
@@ -2906,6 +2907,14 @@
 .trail-field-body {
   max-height: 240px;
   overflow: auto;
+}
+
+.trail-field-body.is-xp {
+  max-height: 360px;
+}
+
+.trail-xp-list {
+  margin: 0;
 }
 
 .trail-pack-grid {

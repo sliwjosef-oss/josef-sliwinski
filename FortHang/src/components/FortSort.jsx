@@ -108,7 +108,7 @@ const HARD_MODE = {
   id: 'hard',
   label: 'Hard Mode',
   blurb:
-    'Other skins roll 2 extra dice. Rival bets match your super bets, roll 4 extra dice, and reroll anything under 10. Round payouts are ×2, or ×5 when your bet beats a rival.',
+    'Other skins roll 2 extra dice. Rival bets match your super bets, roll 4 extra dice, and reroll anything under 10. Weebucks and skin XP are doubled. Round payouts are ×2, or ×5 when your bet beats a rival.',
 };
 
 function isBettingMode(mode) {
@@ -703,7 +703,7 @@ function xpEarnedById(tournament, standings) {
   for (const id of [...(tournament.starBetIds ?? []), ...(tournament.boostBetIds ?? [])]) {
     const place = standings.placeById.get(id);
     if (place == null) continue;
-    earned.set(id, placementXp(place, stars.has(id)));
+    earned.set(id, placementXp(place, stars.has(id), !!tournament.hardMode));
   }
   return earned;
 }
@@ -1620,9 +1620,10 @@ export default function FortSort({
         betIdSet.has(nextState.champion) &&
         !championBonusPaid
       ) {
-        pointsGain += getTournamentWinPoints(economyState, {
-          superBet: superBetIdSet.has(nextState.champion),
-        });
+        pointsGain +=
+          getTournamentWinPoints(economyState, {
+            superBet: superBetIdSet.has(nextState.champion),
+          }) * (run.hardMode ? HARD_MODE_PAYOUT_MULT : 1);
         championBonusPaid = true;
       }
       if (!wasDone && nextState.done && !xpAwarded) {
@@ -1633,6 +1634,7 @@ export default function FortSort({
             id,
             place: finalStandings.placeById.get(id) ?? 999,
             superBet: superBetIdSet.has(id),
+            hardMode: !!run.hardMode,
           }));
         const xpResult = awardPlacementXp(levelState, awards);
         onSkinLevelsChange?.(xpResult.levels);
@@ -1729,9 +1731,10 @@ export default function FortSort({
       const after = resolveBracket(tournament.bracket, Object.fromEntries(tournament.history));
       if (!before.done && after.done) {
         if (championBonusPaid && after.champion && betIdSet.has(after.champion)) {
-          refund += getTournamentWinPoints(economy, {
-            superBet: superBetIdSet.has(after.champion),
-          });
+          refund +=
+            getTournamentWinPoints(economy, {
+              superBet: superBetIdSet.has(after.champion),
+            }) * (tournament.hardMode ? HARD_MODE_PAYOUT_MULT : 1);
           championBonusPaid = false;
         }
         if (xpAwarded && standings?.placeById) {
@@ -1741,7 +1744,7 @@ export default function FortSort({
             if (outfitsById.get(id)?.sidekick) continue;
             const place = standings.placeById.get(id);
             if (place == null) continue;
-            const amount = placementXp(place, stars.has(id));
+            const amount = placementXp(place, stars.has(id), !!tournament.hardMode);
             const xp = Math.max(0, getSkinXp(nextLevels, id) - amount);
             nextLevels[id] = { xp, level: levelFromXp(xp) };
           }
@@ -2046,7 +2049,7 @@ export default function FortSort({
       for (const id of betIds) {
         const place = standings.placeById.get(id);
         if (place == null) continue;
-        const amount = placementXp(place, stars.has(id));
+        const amount = placementXp(place, stars.has(id), !!tournament.hardMode);
         const xp = Math.max(0, getSkinXp(nextLevels, id) - amount);
         nextLevels[id] = { xp, level: levelFromXp(xp) };
       }

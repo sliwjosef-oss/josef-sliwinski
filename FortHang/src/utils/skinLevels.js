@@ -69,13 +69,14 @@ export function getTrailStormDamageResist(level) {
   return 0;
 }
 
-export function placementXp(place, superBet = false) {
+export function placementXp(place, superBet = false, hardMode = false) {
   const rank = Number(place) || 999;
   let xp = 25;
   if (rank === 1) xp = 200;
   else if (rank >= 2 && rank <= 4) xp = 100;
   else if (rank >= 5 && rank <= 7) xp = 50;
   if (superBet) xp *= 2;
+  if (hardMode) xp *= 2;
   return xp;
 }
 
@@ -159,7 +160,7 @@ export function awardPlacementXp(levels, awards) {
   const gained = [];
   for (const award of awards) {
     if (!award?.id || award.place == null) continue;
-    const amount = placementXp(award.place, !!award.superBet);
+    const amount = placementXp(award.place, !!award.superBet, !!award.hardMode);
     if (amount <= 0) continue;
     const prevXp = getSkinXp(next, award.id);
     const prevLevel = levelFromXp(prevXp);

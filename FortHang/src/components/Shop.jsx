@@ -5,13 +5,18 @@ import {
   MUSIC_TRACK_COST,
   SHOP_UNLOCKS,
   SIDEKICK_ROLLS,
+  FORTHANG_SHOP_ORDER,
+  FORTHANG_SHOP_UNLOCKS,
   TRAIL_SHOP_ORDER,
   TRAIL_SHOP_UNLOCKS,
+  buyFortHangUnlock,
   buyGuessPack,
   buyMusicTrack,
   buyShopUnlock,
   buyTrailShopUnlock,
   countPermanentShopUpgrades,
+  isFortHangUnlockAvailable,
+  isFortHangUnlockOwned,
   isMusicTrackOwned,
   isShopUnlockAvailable,
   isShopUnlockOwned,
@@ -123,6 +128,7 @@ const BETTING_UNLOCK_ORDER = [
 
 const SHOP_TABS = [
   { id: 'attempts', label: 'Skin attempt packs' },
+  { id: 'forthang', label: 'FortHang' },
   { id: 'betting', label: 'Betting upgrades' },
   { id: 'trail', label: 'Battle Bus Trail' },
   { id: 'music', label: 'Music' },
@@ -176,6 +182,12 @@ export default function Shop({ economy, sidekicks, onEconomyChange, onBack, musi
     );
   }
 
+  const buyFortHang = (unlockId) => {
+    const result = buyFortHangUnlock(unlockId, economy);
+    onEconomyChange(result.economy);
+    if (!result.ok) window.alert(result.reason);
+  };
+
   const buyUnlock = (unlockId) => {
     const result = buyShopUnlock(unlockId, economy);
     onEconomyChange(result.economy);
@@ -195,6 +207,12 @@ export default function Shop({ economy, sidekicks, onEconomyChange, onBack, musi
   };
 
   const musicCards = MUSIC_SHOP_IDS.map((id) => MENU_TRACKS.find((track) => track.id === id)).filter(Boolean);
+
+  const fortHangCards = FORTHANG_SHOP_ORDER.map((id) => FORTHANG_SHOP_UNLOCKS[id]).filter((item) => {
+    if (!item) return false;
+    if (isFortHangUnlockOwned(item.id, economy)) return true;
+    return isFortHangUnlockAvailable(item.id, economy);
+  });
 
   const unlockCards = BETTING_UNLOCK_ORDER.map((id) => SHOP_UNLOCKS[id]).filter((item) => {
     if (!item) return false;
@@ -259,6 +277,43 @@ export default function Shop({ economy, sidekicks, onEconomyChange, onBack, musi
           </>
         ) : null}
 
+        {tab === 'forthang' ? (
+          <>
+            <h2 className="shop-section-title">FortHang</h2>
+            <p className="hint">
+              Attempts refill every 30 minutes until you buy these, in order. Each one cuts the timer
+              by 1 minute.
+            </p>
+            <div className="shop-grid">
+              {fortHangCards.map((item) => {
+                const owned = isFortHangUnlockOwned(item.id, economy);
+                const available = isFortHangUnlockAvailable(item.id, economy);
+                return (
+                  <article key={item.id} className={`shop-card ${owned ? 'is-owned' : ''}`}>
+                    <h2>{item.label}</h2>
+                    <p>{item.blurb}</p>
+                    <p className="shop-meta">{owned ? 'Owned' : available ? 'Available' : 'Locked'}</p>
+                    {owned ? (
+                      <button type="button" className="ghost-button" disabled>
+                        Owned
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="primary-button"
+                        onClick={() => buyFortHang(item.id)}
+                        disabled={!available || economy.points < item.cost}
+                      >
+                        Buy for {item.cost} weebucks
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        ) : null}
+
         {tab === 'betting' ? (
           <>
             <h2 className="shop-section-title">Betting upgrades</h2>
@@ -309,9 +364,7 @@ export default function Shop({ economy, sidekicks, onEconomyChange, onBack, musi
                       ? available
                         ? 'Trail upgrade'
                         : 'Locked'
-                      : item.id === 'trailChugJug'
-                        ? 'Chest and boss loot'
-                        : 'Adds to boss loot pool';
+                      : 'Adds to boss loot pool';
                 return (
                   <article key={item.id} className={`shop-card ${owned ? 'is-owned' : ''}`}>
                     <h2>{item.label}</h2>

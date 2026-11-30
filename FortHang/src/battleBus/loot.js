@@ -26,7 +26,7 @@ export const LOOT_ITEMS = {
   Kneecapper: { rarity: 'Epic', pools: ['loot', 'boss'], lootWeight: 1 },
   Leekcapper: { rarity: 'Epic', pools: [], lootWeight: 1 },
   'Rift-To-Go': { rarity: 'Legendary', pools: ['loot', 'boss'], lootWeight: 2 },
-  'Chug Jug': { rarity: 'Legendary', pools: ['loot', 'boss'], lootWeight: 6, shop: true },
+  'Chug Jug': { rarity: 'Legendary', pools: ['loot', 'boss'], lootWeight: 6 },
   'Kinetic Blade': { rarity: 'Legendary', pools: ['loot', 'boss'], lootWeight: 1 },
   'Typhoon Blade': { rarity: 'Legendary', pools: ['loot', 'boss'], lootWeight: 1 },
   'Nitro Fists': { rarity: 'Legendary', pools: ['loot', 'boss'], lootWeight: 1 },
@@ -78,6 +78,10 @@ export function isLootItemUnlocked(name, item = LOOT_ITEMS[name], unlocked = new
   if (name === 'Buggy Bomb' && !hasAchievement('bet-from-losers')) return false;
   if (name === "Kenny's Respawn Token" && !hasAchievement('skins-500')) return false;
   if (name === "Human Bill's Arc-Lightning Gun" && !hasAchievement('trail-bots-100')) return false;
+  if (name === 'Kneecapper' && !hasAchievement('trail-kills-20')) return false;
+  if (name === 'Chug Jug' && !hasAchievement('trail-players-1000') && !unlocked.has('Chug Jug')) {
+    return false;
+  }
   return true;
 }
 
