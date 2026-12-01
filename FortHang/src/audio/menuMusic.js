@@ -136,6 +136,21 @@ export const MENU_TRACKS = [
     label: 'Before The Map Gets Old',
     file: 'Before_The_Map_Gets_Old.mp3',
   },
+  {
+    id: 'too-free-to-belong',
+    label: 'Too Free To Belong',
+    file: 'Too_Free_To_Belong.mp3',
+  },
+  {
+    id: 'when-the-sky-cracks',
+    label: 'When the Sky Cracks',
+    file: 'When_the_Sky_Cracks.mp3',
+  },
+  {
+    id: 'flat-tires-and-final-circles',
+    label: 'Flat Tires and Final Circles',
+    file: 'Flat_Tires_and_Final_Circles.mp3',
+  },
 ];
 
 let audio = null;

@@ -841,6 +841,9 @@ export const MUSIC_SHOP_IDS = [
   'gilded-iron-hymn',
   'thunder-on-the-high-plateau',
   'before-the-map-gets-old',
+  'too-free-to-belong',
+  'when-the-sky-cracks',
+  'flat-tires-and-final-circles',
 ];
 
 /** Songs that used to be sold, kept if already purchased, now earned from achievements. */

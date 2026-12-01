@@ -152,8 +152,9 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           <li>
             <strong>Music</strong> — the tab appears once Music is unlocked on the main menu. Season
             Ends Tonight, Under Broken Skin, Heartbeat in the Arcade, Crates and the Stoop, One More
-            Drop, Fists Clenched High, Gilded Iron Hymn, Thunder on the High Plateau, and Before The
-            Map Gets Old each cost 500 weebucks. Preview starts 20 seconds into the song, fades in,
+            Drop, Fists Clenched High, Gilded Iron Hymn, Thunder on the High Plateau, Before The
+            Map Gets Old, Too Free To Belong, When the Sky Cracks, and Flat Tires and Final Circles
+            each cost 500 weebucks. Preview starts 20 seconds into the song, fades in,
             and plays for 30 seconds. Concrete Pressure and
             Break the Perimeter are already in the lobby list. Other songs are unlocked through
             Achievements.
