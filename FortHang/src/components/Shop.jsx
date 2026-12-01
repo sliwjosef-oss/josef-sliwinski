@@ -109,16 +109,23 @@ const BETTING_UNLOCK_ORDER = [
   'betSeeding',
   'betRunsTier1',
   'betRunsTier2',
+  'betRunsTier3',
+  'betRunsTier4',
   'top8Tier1',
   'top8Tier2',
   'top8Tier3',
+  'top8Tier4',
   'top64Tier1',
   'top64Tier2',
   'top64Tier3',
+  'top64Tier4',
   'tournamentWinTier1',
   'tournamentWinTier2',
-  'starDicePlus',
-  'boostDicePlus',
+  'tournamentWinTier3',
+  'boostDiceTier1',
+  'boostDiceTier2',
+  'starDiceTier1',
+  'starDiceTier2',
   'diceRollTier1',
   'diceRollTier2',
   'rerollMatchTier1',
@@ -127,16 +134,15 @@ const BETTING_UNLOCK_ORDER = [
 ];
 
 const SHOP_TABS = [
-  { id: 'attempts', label: 'Skin attempt packs' },
   { id: 'forthang', label: 'FortHang' },
-  { id: 'betting', label: 'Betting upgrades' },
+  { id: 'betting', label: 'Betting' },
   { id: 'trail', label: 'Battle Bus Trail' },
   { id: 'music', label: 'Music' },
   { id: 'sidekicks', label: 'Sidekick rolls' },
 ];
 
 export default function Shop({ economy, sidekicks, onEconomyChange, onBack, musicUnlocked = false }) {
-  const [tab, setTab] = useState('attempts');
+  const [tab, setTab] = useState('forthang');
   const [rollResults, setRollResults] = useState(null);
   const [, setPreviewRevision] = useState(0);
   const upgrades = useMemo(() => countPermanentShopUpgrades(economy), [economy]);
@@ -144,7 +150,7 @@ export default function Shop({ economy, sidekicks, onEconomyChange, onBack, musi
   useEffect(() => subscribeMenuMusic(() => setPreviewRevision((current) => current + 1)), []);
 
   useEffect(() => {
-    if (!musicUnlocked && tab === 'music') setTab('attempts');
+    if (!musicUnlocked && tab === 'music') setTab('forthang');
   }, [musicUnlocked, tab]);
 
   useEffect(() => {
@@ -252,9 +258,10 @@ export default function Shop({ economy, sidekicks, onEconomyChange, onBack, musi
       </nav>
 
       <div className="catalogue-scroll" tabIndex={0} aria-label="Shop items">
-        {tab === 'attempts' ? (
+        {tab === 'forthang' ? (
           <>
-            <h2 className="shop-section-title">Skin attempt packs</h2>
+            <h2 className="shop-section-title">FortHang</h2>
+            <h3 className="shop-subsection-title">Skin attempt packs</h3>
             <div className="shop-grid">
               {GUESS_PACKS.map((pack) => (
                 <article key={pack.id} className="shop-card">
@@ -274,12 +281,7 @@ export default function Shop({ economy, sidekicks, onEconomyChange, onBack, musi
                 </article>
               ))}
             </div>
-          </>
-        ) : null}
-
-        {tab === 'forthang' ? (
-          <>
-            <h2 className="shop-section-title">FortHang</h2>
+            <hr className="shop-divider" />
             <p className="hint">
               Attempts refill every 30 minutes until you buy these, in order. Each one cuts the timer
               by 1 minute.

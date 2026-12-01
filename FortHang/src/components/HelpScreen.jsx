@@ -8,12 +8,9 @@ import {
   BOOST_BETS_TIER2,
   BET_WIN_POINTS,
   BOOST_BET_BONUS_DICE,
-  DAILY_BET_RUNS_TIER1,
-  DAILY_BET_RUNS_TIER2,
   DAILY_GUESS_BASE,
   DAILY_LOGIN_BONUS,
-  DAILY_TRAIL_RUNS_TIER1,
-  DAILY_TRAIL_RUNS_TIER2,
+  DAILY_RUN_STEPS,
   HARD_FIELD_BONUS_DICE,
   HARD_MODE_PAYOUT_MULT,
   HARD_RIVAL_BONUS_DICE,
@@ -26,14 +23,23 @@ import {
   TOURNAMENT_WIN_POINTS,
   TRAIL_FALLEN_PAYOUT,
   TRAIL_FALLEN_PAYOUT_TIER1,
+  TRAIL_FALLEN_PAYOUT_TIER2,
+  TRAIL_FALLEN_PAYOUT_TIER3,
   TRAIL_FALLEN_XP,
   TRAIL_SURVIVOR_PAYOUT,
   TRAIL_SURVIVOR_PAYOUT_TIER1,
+  TRAIL_SURVIVOR_PAYOUT_TIER2,
+  TRAIL_SURVIVOR_PAYOUT_TIER3,
   TRAIL_SURVIVOR_XP,
 } from '../utils/economy';
 import { FIVE_STAR_NAMES, THREE_STAR_NAMES } from '../fortSort/simulate';
 import { hasAchievement } from '../utils/achievementStore';
 import { LEVEL_XP_THRESHOLDS, MAX_SKIN_LEVEL } from '../utils/skinLevels';
+
+const DAILY_RUN_LADDER = DAILY_RUN_STEPS.map((step, index) => {
+  const piece = `${step.runs} (${step.cost})`;
+  return index === DAILY_RUN_STEPS.length - 1 ? `then ${piece}` : piece;
+}).join(', ');
 
 const SECTIONS = [
   { id: 'skins', title: 'Collecting skins' },
@@ -109,8 +115,10 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
         <p>
           <strong>Battle Bus Trail</strong> also pays weebucks at the end of a ranked run:{' '}
           {TRAIL_SURVIVOR_PAYOUT} per surviving squad member and {TRAIL_FALLEN_PAYOUT} per fallen
-          member (sidekick counts). Shop upgrades can raise those to {TRAIL_SURVIVOR_PAYOUT_TIER1} /{' '}
-          {TRAIL_FALLEN_PAYOUT_TIER1}. Hard Mode doubles that payout. For Fun runs award no weebucks.
+          member (sidekick counts). Shop upgrades raise survivor payout to {TRAIL_SURVIVOR_PAYOUT_TIER1},
+          then {TRAIL_SURVIVOR_PAYOUT_TIER2}, then {TRAIL_SURVIVOR_PAYOUT_TIER3}, and fallen payout to{' '}
+          {TRAIL_FALLEN_PAYOUT_TIER1}, then {TRAIL_FALLEN_PAYOUT_TIER2}, then {TRAIL_FALLEN_PAYOUT_TIER3}.
+          Hard Mode doubles that payout. For Fun runs award no weebucks.
         </p>
         <p>
           Spend weebucks in the Shop on more hangman attempts, sidekick rolls, betting upgrades,
@@ -120,19 +128,16 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
 
       <section id="help-shop" className="help-section">
         <h2>Shop</h2>
-        <p>The Shop has six kinds of purchases:</p>
+        <p>The Shop has five kinds of purchases:</p>
         <ul>
           <li>
-            <strong>Skin attempt packs</strong> — add hangman attempts immediately. Free attempts still
-            refill by 1 every 30 minutes up to your cap. FortHang upgrades can lower that timer.
+            <strong>FortHang</strong> — skin attempt packs add hangman attempts immediately, even past
+            the refill cap. Below those, the attempt timer starts at 30 minutes. Buy the reductions in
+            order, from 29 minutes (500 weebucks) down to 10 minutes (10000 weebucks). Each one cuts
+            the timer by 1 minute. Free attempts still refill by 1 up to your cap.
           </li>
           <li>
             <strong>Sidekick rolls</strong> — random sidekick pulls, including rares and ultra-rares.
-          </li>
-          <li>
-            <strong>FortHang</strong> — the attempt timer starts at 30 minutes. Buy the reductions in
-            order, from 29 minutes (500 weebucks) down to 10 minutes (10000 weebucks). Each one cuts
-            the timer by 1 minute.
           </li>
           <li>
             <strong>Betting upgrades</strong> — permanently unlock better Betting tools and
@@ -235,17 +240,18 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           even for non-bets.
           Base payout is {BET_WIN_POINTS} weebucks per bet win. Winning the tournament pays{' '}
           {TOURNAMENT_WIN_POINTS} weebucks. Bets lock until 6:00 AM Central Time. Betting
-          runs start at {BASE_DAILY_BET_RUNS} and can be raised in the Shop to {DAILY_BET_RUNS_TIER1},
-          then {DAILY_BET_RUNS_TIER2}.
+          runs start at {BASE_DAILY_BET_RUNS}. The Shop raises them one step at a time: {DAILY_RUN_LADDER}.
         </p>
         <ul>
           <li>
-            <strong>Super bets</strong> — +{STAR_BET_BONUS_DICE} dice by default (shop can raise to
-            +5), +{SUPER_BET_ROUND_BONUS} weebucks on every round payout, and 2× placement XP. Optional
-            shop unlock: one extra life per super bet per run (first loss flips to a win).
+            <strong>Super bets</strong> — +{STAR_BET_BONUS_DICE} dice by default. The Shop adds 1 die
+            for 1000 weebucks, then 1 more for 2000. Also +{SUPER_BET_ROUND_BONUS} weebucks on every
+            round payout, and 2× placement XP. Optional shop unlock: one extra life per super bet per
+            run (first loss flips to a win).
           </li>
           <li>
-            <strong>Bets</strong> — +{BOOST_BET_BONUS_DICE} dice by default (shop can raise to +3).
+            <strong>Bets</strong> — +{BOOST_BET_BONUS_DICE} die by default. The Shop adds 1 die for 500
+            weebucks, then 1 more for 1500.
           </li>
           <li>
             <strong>Base payout</strong> — {BET_WIN_POINTS} weebucks per bet-skin win. Shop upgrades
@@ -293,8 +299,8 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             Type: ???. A Read is only a guess and can be wrong.
           </li>
           <li>
-            <strong>Trail runs</strong> — {BASE_DAILY_TRAIL_RUNS} per day by default (shop can raise
-            to {DAILY_TRAIL_RUNS_TIER1}, then {DAILY_TRAIL_RUNS_TIER2}). These are separate from
+            <strong>Trail runs</strong> — {BASE_DAILY_TRAIL_RUNS} per day by default. The Shop raises
+            them one step at a time: {DAILY_RUN_LADDER}. These are separate from
             Betting runs. Ranked Drop in locks those skins until 6:00 AM Central Time.{" "}
             <strong>For Fun</strong> is locked until you buy it in the Shop (5000 weebucks). It
             opens a separate squad select with no locks or Trail-run limit, and awards no weebucks
@@ -320,8 +326,10 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           </li>
           <li>
             <strong>Payout</strong> — {TRAIL_SURVIVOR_PAYOUT} weebucks per surviving squad member,{' '}
-            {TRAIL_FALLEN_PAYOUT} per fallen member (sidekick counts). Shop can raise those to{' '}
-            {TRAIL_SURVIVOR_PAYOUT_TIER1} / {TRAIL_FALLEN_PAYOUT_TIER1}.
+            {TRAIL_FALLEN_PAYOUT} per fallen member (sidekick counts). Shop upgrades raise survivor
+            payout to {TRAIL_SURVIVOR_PAYOUT_TIER1}, then {TRAIL_SURVIVOR_PAYOUT_TIER2}, then{' '}
+            {TRAIL_SURVIVOR_PAYOUT_TIER3}, and fallen payout to {TRAIL_FALLEN_PAYOUT_TIER1}, then{' '}
+            {TRAIL_FALLEN_PAYOUT_TIER2}, then {TRAIL_FALLEN_PAYOUT_TIER3}.
           </li>
           <li>
             <strong>XP</strong> — skins earn {TRAIL_SURVIVOR_XP} XP if they survive, {TRAIL_FALLEN_XP}{' '}
@@ -365,8 +373,9 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             HP. Kenny's Respawn Token stays out of loot until Reach 500 skins is earned. It is Mythic.
             The next time a squad member would be eliminated, the token is consumed and they come
             back with 100 HP and no shield. Human Bill's Arc-Lightning Gun stays out of loot until
-            you kill 100 bots. It is Mythic and has 3 uses. A squad member fires it for 75–125
-            electric damage, and that same squad is shocked again on your next action. If they are
+            you kill 100 bots. It is Mythic and has 2 uses. A squad member fires it for 60–100
+            electric damage, and that same squad is shocked again on your next action. You can't
+            flee until that shock lands. If they are
             eliminated on the action you fire it, the shock stops. Bots, players, and sweats
             are counted separately. A Stick of Truth is Mythic: while you carry it, the storm closes in around you, so
             shrinks and storm surges leave you in the zone. A rift can still throw you into the

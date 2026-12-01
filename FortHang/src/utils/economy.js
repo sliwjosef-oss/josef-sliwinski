@@ -35,30 +35,45 @@ export const SUPER_BET_ROUND_BONUS = 2;
 export const TOP8_REWARD_TIER1 = 10;
 export const TOP8_REWARD_TIER2 = 20;
 export const TOP8_REWARD_TIER3 = 40;
+export const TOP8_REWARD_TIER4 = 80;
 export const TOP64_REWARD_TIER1 = 6;
 export const TOP64_REWARD_TIER2 = 10;
 export const TOP64_REWARD_TIER3 = 20;
+export const TOP64_REWARD_TIER4 = 40;
 export const TOURNAMENT_WIN_REWARD_TIER1 = 200;
 export const TOURNAMENT_WIN_REWARD_TIER2 = 400;
+export const TOURNAMENT_WIN_REWARD_TIER3 = 800;
 export const CATALOG_COMPLETE_BONUS = 10000;
 /** Weebucks granted once per guess-day (6:00 AM Central) when the player opens the game. */
 export const DAILY_LOGIN_BONUS = 100;
 export const BASE_DAILY_BET_RUNS = 3;
 export const BASE_DAILY_TRAIL_RUNS = 3;
-export const DAILY_TRAIL_RUNS_TIER1 = 5;
-export const DAILY_TRAIL_RUNS_TIER2 = 7;
+/** Shared shop ladder for Betting and Trail. Each step is bought in order. */
+export const DAILY_RUN_STEPS = [
+  { runs: 4, cost: 1000 },
+  { runs: 5, cost: 1500 },
+  { runs: 6, cost: 2000 },
+  { runs: 7, cost: 3000 },
+];
+const PURCHASED_DAILY_RUN_COUNTS = new Set(DAILY_RUN_STEPS.map((step) => step.runs));
 /** Previous betting free default before base dropped to 3. */
 const LEGACY_DAILY_BET_RUNS_BASE = 5;
 /** Previous max daily runs before the cap was lowered to 7. */
 const LEGACY_DAILY_RUNS_TIER2 = 10;
+const MAX_DAILY_RUNS = DAILY_RUN_STEPS[DAILY_RUN_STEPS.length - 1].runs;
 export const TRAIL_SURVIVOR_PAYOUT = 100;
-export const TRAIL_SURVIVOR_PAYOUT_TIER1 = 150;
+export const TRAIL_SURVIVOR_PAYOUT_TIER1 = 200;
+export const TRAIL_SURVIVOR_PAYOUT_TIER2 = 400;
+export const TRAIL_SURVIVOR_PAYOUT_TIER3 = 800;
 export const TRAIL_FALLEN_PAYOUT = 50;
-export const TRAIL_FALLEN_PAYOUT_TIER1 = 75;
+export const TRAIL_FALLEN_PAYOUT_TIER1 = 100;
+export const TRAIL_FALLEN_PAYOUT_TIER2 = 200;
+export const TRAIL_FALLEN_PAYOUT_TIER3 = 400;
+/** Previous first payout upgrade, before survivor went to 200 and fallen to 100. */
+const LEGACY_TRAIL_SURVIVOR_PAYOUT = 150;
+const LEGACY_TRAIL_FALLEN_PAYOUT = 75;
 export const TRAIL_SURVIVOR_XP = 200;
 export const TRAIL_FALLEN_XP = 100;
-export const DAILY_BET_RUNS_TIER1 = 5;
-export const DAILY_BET_RUNS_TIER2 = 7;
 export const BASE_STAR_BETS = 1;
 export const STAR_BETS_TIER1 = 3;
 export const STAR_BETS_TIER2 = 7;
@@ -71,8 +86,17 @@ export const BOOST_BETS_TIER2 = 20;
 export const MAX_STAR_BETS = STAR_BETS_TIER2;
 /** @deprecated use getMaxBoostBets(economy) */
 export const MAX_BOOST_BETS = BOOST_BETS_TIER2;
-export const STAR_BET_BONUS_DICE = 4;
-export const BOOST_BET_BONUS_DICE = 2;
+export const STAR_BET_BONUS_DICE = 3;
+export const BOOST_BET_BONUS_DICE = 1;
+/** Each shop step adds 1 die. Bought in order. */
+export const BOOST_DICE_STEPS = [
+  { dice: 2, cost: 500 },
+  { dice: 3, cost: 1500 },
+];
+export const STAR_DICE_STEPS = [
+  { dice: 4, cost: 1000 },
+  { dice: 5, cost: 2000 },
+];
 /** Hard Mode: extra dice for every skin that is not a bet or super bet. */
 export const HARD_FIELD_BONUS_DICE = 2;
 /** Hard Mode: extra dice for rival bets. Replaces the field bonus. */
@@ -84,8 +108,76 @@ export const HARD_RIVAL_PAYOUT_MULT = 5;
 export const MATCH_REROLLS_TIER1 = 1;
 export const MATCH_REROLLS_TIER2 = 3;
 export const MATCH_REROLLS_TIER3 = 5;
-export const STAR_BET_BONUS_DICE_UPGRADED = 5;
-export const BOOST_BET_BONUS_DICE_UPGRADED = 3;
+
+function dailyRunUnlocks(mode) {
+  const betting = mode === 'bet';
+  const prefix = betting ? 'betRunsTier' : 'trailRunsTier';
+  const noun = betting ? 'Betting' : 'Trail';
+  const base = betting ? BASE_DAILY_BET_RUNS : BASE_DAILY_TRAIL_RUNS;
+  return Object.fromEntries(
+    DAILY_RUN_STEPS.map((step, index) => {
+      const id = `${prefix}${index + 1}`;
+      const from = index === 0 ? base : DAILY_RUN_STEPS[index - 1].runs;
+      const entry = {
+        id,
+        cost: step.cost,
+        label: `${noun} runs → ${step.runs}`,
+        blurb: `Increase ${noun} runs from ${from} to ${step.runs}.`,
+      };
+      if (index > 0) entry.requires = `${prefix}${index}`;
+      if (betting) entry.runs = step.runs;
+      else {
+        entry.kind = 'dailyTrailRuns';
+        entry.value = step.runs;
+      }
+      return [id, entry];
+    }),
+  );
+}
+
+function purchasedDailyRuns(raw, base) {
+  const runs = Number(raw);
+  return PURCHASED_DAILY_RUN_COUNTS.has(runs) ? runs : base;
+}
+
+function diceBonusUnlocks(kind) {
+  const superBet = kind === 'star';
+  const steps = superBet ? STAR_DICE_STEPS : BOOST_DICE_STEPS;
+  const prefix = superBet ? 'starDiceTier' : 'boostDiceTier';
+  const noun = superBet ? 'Super bets' : 'Bets';
+  const base = superBet ? STAR_BET_BONUS_DICE : BOOST_BET_BONUS_DICE;
+  const who = superBet ? 'Super bet skins' : 'Bet skins';
+  return Object.fromEntries(
+    steps.map((step, index) => {
+      const id = `${prefix}${index + 1}`;
+      const from = index === 0 ? base : steps[index - 1].dice;
+      const entry = {
+        id,
+        cost: step.cost,
+        dice: step.dice,
+        diceKind: kind,
+        label: `${noun} +1 dice`,
+        blurb: `${who} grant +${step.dice} dice instead of +${from}.`,
+      };
+      if (index > 0) entry.requires = `${prefix}${index}`;
+      return [id, entry];
+    }),
+  );
+}
+
+function normalizeStarDiceBonus(unlocks) {
+  const raw = Number(unlocks?.starDiceBonus);
+  if (STAR_DICE_STEPS.some((step) => step.dice === raw)) return raw;
+  if (unlocks?.starDicePlus) return STAR_DICE_STEPS[STAR_DICE_STEPS.length - 1].dice;
+  return STAR_BET_BONUS_DICE;
+}
+
+function normalizeBoostDiceBonus(unlocks) {
+  const raw = Number(unlocks?.boostDiceBonus);
+  if (BOOST_DICE_STEPS.some((step) => step.dice === raw)) return raw;
+  if (unlocks?.boostDicePlus) return BOOST_DICE_STEPS[BOOST_DICE_STEPS.length - 1].dice;
+  return BOOST_BET_BONUS_DICE;
+}
 
 export const SHOP_UNLOCKS = {
   simulateAll: {
@@ -96,7 +188,7 @@ export const SHOP_UNLOCKS = {
   },
   top8Tier1: {
     id: 'top8Tier1',
-    cost: 50,
+    cost: 100,
     reward: TOP8_REWARD_TIER1,
     label: `Top 8 wins → ${TOP8_REWARD_TIER1} weebucks`,
     blurb: `Raise Top 8 bet wins from ${BET_WIN_POINTS} to ${TOP8_REWARD_TIER1} weebucks.`,
@@ -117,9 +209,17 @@ export const SHOP_UNLOCKS = {
     blurb: `Raise Top 8 bet wins from ${TOP8_REWARD_TIER2} to ${TOP8_REWARD_TIER3} weebucks.`,
     requires: 'top8Tier2',
   },
+  top8Tier4: {
+    id: 'top8Tier4',
+    cost: 3000,
+    reward: TOP8_REWARD_TIER4,
+    label: `Top 8 wins → ${TOP8_REWARD_TIER4} weebucks`,
+    blurb: `Raise Top 8 bet wins from ${TOP8_REWARD_TIER3} to ${TOP8_REWARD_TIER4} weebucks.`,
+    requires: 'top8Tier3',
+  },
   top64Tier1: {
     id: 'top64Tier1',
-    cost: 100,
+    cost: 200,
     reward: TOP64_REWARD_TIER1,
     label: `Top 64 wins → ${TOP64_REWARD_TIER1} weebucks`,
     blurb: `Raise Top 64 bet wins from ${BET_WIN_POINTS} to ${TOP64_REWARD_TIER1} weebucks.`,
@@ -140,6 +240,14 @@ export const SHOP_UNLOCKS = {
     blurb: `Raise Top 64 bet wins from ${TOP64_REWARD_TIER2} to ${TOP64_REWARD_TIER3} weebucks.`,
     requires: 'top64Tier2',
   },
+  top64Tier4: {
+    id: 'top64Tier4',
+    cost: 3500,
+    reward: TOP64_REWARD_TIER4,
+    label: `Top 64 wins → ${TOP64_REWARD_TIER4} weebucks`,
+    blurb: `Raise Top 64 bet wins from ${TOP64_REWARD_TIER3} to ${TOP64_REWARD_TIER4} weebucks.`,
+    requires: 'top64Tier3',
+  },
   tournamentWinTier1: {
     id: 'tournamentWinTier1',
     cost: 1000,
@@ -155,48 +263,32 @@ export const SHOP_UNLOCKS = {
     blurb: `Raise the tournament-win payout to ${TOURNAMENT_WIN_REWARD_TIER2} weebucks.`,
     requires: 'tournamentWinTier1',
   },
-  starDicePlus: {
-    id: 'starDicePlus',
-    cost: 150,
-    label: 'Super bets +5 dice',
-    blurb: 'Super bet skins grant +5 dice instead of +4.',
+  tournamentWinTier3: {
+    id: 'tournamentWinTier3',
+    cost: 4000,
+    reward: TOURNAMENT_WIN_REWARD_TIER3,
+    label: `Tournament win → ${TOURNAMENT_WIN_REWARD_TIER3} weebucks`,
+    blurb: `Raise the tournament-win payout from ${TOURNAMENT_WIN_REWARD_TIER2} to ${TOURNAMENT_WIN_REWARD_TIER3} weebucks.`,
+    requires: 'tournamentWinTier2',
   },
-  boostDicePlus: {
-    id: 'boostDicePlus',
-    cost: 250,
-    label: 'Bet skins +3 dice',
-    blurb: 'Bet skins grant +3 dice instead of +2.',
-  },
+  ...diceBonusUnlocks('boost'),
+  ...diceBonusUnlocks('star'),
   randomSelect: {
     id: 'randomSelect',
     cost: 1000,
     label: 'Unlock Select random',
     blurb: 'Auto-pick super bet and bet skins at random from available skins.',
   },
-  betRunsTier1: {
-    id: 'betRunsTier1',
-    cost: 1000,
-    runs: DAILY_BET_RUNS_TIER1,
-    label: `Betting runs → ${DAILY_BET_RUNS_TIER1}`,
-    blurb: `Increase Betting runs from ${BASE_DAILY_BET_RUNS} to ${DAILY_BET_RUNS_TIER1}.`,
-  },
-  betRunsTier2: {
-    id: 'betRunsTier2',
-    cost: 2000,
-    runs: DAILY_BET_RUNS_TIER2,
-    label: `Betting runs → ${DAILY_BET_RUNS_TIER2}`,
-    blurb: `Increase Betting runs from ${DAILY_BET_RUNS_TIER1} to ${DAILY_BET_RUNS_TIER2}.`,
-    requires: 'betRunsTier1',
-  },
+  ...dailyRunUnlocks('bet'),
   superBetExtraLife: {
     id: 'superBetExtraLife',
-    cost: 2000,
+    cost: 5000,
     label: 'Super bet extra life',
     blurb: 'Once per run, each super bet’s first loss becomes a win instead.',
   },
   betSeeding: {
     id: 'betSeeding',
-    cost: 500,
+    cost: 1000,
     label: 'Seed bet skins',
     blurb: 'Super bets take the top seeds; bet skins are seeded right below them.',
   },
@@ -291,7 +383,7 @@ export const TRAIL_SHOP_UNLOCKS = {
   },
   trailFightResist10: {
     id: 'trailFightResist10',
-    cost: 1000,
+    cost: 2000,
     kind: 'fightResist',
     value: 0.1,
     label: 'Fight damage −10%',
@@ -299,30 +391,14 @@ export const TRAIL_SHOP_UNLOCKS = {
   },
   trailFightResist20: {
     id: 'trailFightResist20',
-    cost: 1000,
+    cost: 4000,
     kind: 'fightResist',
     value: 0.2,
     requires: 'trailFightResist10',
     label: 'Fight damage −20%',
     blurb: 'Take 20% less damage from enemy fights on Battle Bus Trail.',
   },
-  trailRunsTier1: {
-    id: 'trailRunsTier1',
-    cost: 750,
-    kind: 'dailyTrailRuns',
-    value: DAILY_TRAIL_RUNS_TIER1,
-    label: `Trail runs → ${DAILY_TRAIL_RUNS_TIER1}`,
-    blurb: `Increase Trail runs from ${BASE_DAILY_TRAIL_RUNS} to ${DAILY_TRAIL_RUNS_TIER1}.`,
-  },
-  trailRunsTier2: {
-    id: 'trailRunsTier2',
-    cost: 1500,
-    kind: 'dailyTrailRuns',
-    value: DAILY_TRAIL_RUNS_TIER2,
-    requires: 'trailRunsTier1',
-    label: `Trail runs → ${DAILY_TRAIL_RUNS_TIER2}`,
-    blurb: `Increase Trail runs from ${DAILY_TRAIL_RUNS_TIER1} to ${DAILY_TRAIL_RUNS_TIER2}.`,
-  },
+  ...dailyRunUnlocks('trail'),
   trailForFun: {
     id: 'trailForFun',
     cost: 5000,
@@ -333,19 +409,55 @@ export const TRAIL_SHOP_UNLOCKS = {
   },
   trailSurvivorPayoutTier1: {
     id: 'trailSurvivorPayoutTier1',
-    cost: 400,
+    cost: 500,
     kind: 'survivorPayout',
     value: TRAIL_SURVIVOR_PAYOUT_TIER1,
     label: `Survivor payout → ${TRAIL_SURVIVOR_PAYOUT_TIER1}`,
     blurb: `Surviving squad members pay ${TRAIL_SURVIVOR_PAYOUT_TIER1} weebucks instead of ${TRAIL_SURVIVOR_PAYOUT}.`,
   },
+  trailSurvivorPayoutTier2: {
+    id: 'trailSurvivorPayoutTier2',
+    cost: 1000,
+    kind: 'survivorPayout',
+    value: TRAIL_SURVIVOR_PAYOUT_TIER2,
+    requires: 'trailSurvivorPayoutTier1',
+    label: `Survivor payout → ${TRAIL_SURVIVOR_PAYOUT_TIER2}`,
+    blurb: `Surviving squad members pay ${TRAIL_SURVIVOR_PAYOUT_TIER2} weebucks instead of ${TRAIL_SURVIVOR_PAYOUT_TIER1}.`,
+  },
+  trailSurvivorPayoutTier3: {
+    id: 'trailSurvivorPayoutTier3',
+    cost: 3000,
+    kind: 'survivorPayout',
+    value: TRAIL_SURVIVOR_PAYOUT_TIER3,
+    requires: 'trailSurvivorPayoutTier2',
+    label: `Survivor payout → ${TRAIL_SURVIVOR_PAYOUT_TIER3}`,
+    blurb: `Surviving squad members pay ${TRAIL_SURVIVOR_PAYOUT_TIER3} weebucks instead of ${TRAIL_SURVIVOR_PAYOUT_TIER2}.`,
+  },
   trailFallenPayoutTier1: {
     id: 'trailFallenPayoutTier1',
-    cost: 400,
+    cost: 500,
     kind: 'fallenPayout',
     value: TRAIL_FALLEN_PAYOUT_TIER1,
     label: `Fallen payout → ${TRAIL_FALLEN_PAYOUT_TIER1}`,
     blurb: `Fallen squad members pay ${TRAIL_FALLEN_PAYOUT_TIER1} weebucks instead of ${TRAIL_FALLEN_PAYOUT}.`,
+  },
+  trailFallenPayoutTier2: {
+    id: 'trailFallenPayoutTier2',
+    cost: 1000,
+    kind: 'fallenPayout',
+    value: TRAIL_FALLEN_PAYOUT_TIER2,
+    requires: 'trailFallenPayoutTier1',
+    label: `Fallen payout → ${TRAIL_FALLEN_PAYOUT_TIER2}`,
+    blurb: `Fallen squad members pay ${TRAIL_FALLEN_PAYOUT_TIER2} weebucks instead of ${TRAIL_FALLEN_PAYOUT_TIER1}.`,
+  },
+  trailFallenPayoutTier3: {
+    id: 'trailFallenPayoutTier3',
+    cost: 3000,
+    kind: 'fallenPayout',
+    value: TRAIL_FALLEN_PAYOUT_TIER3,
+    requires: 'trailFallenPayoutTier2',
+    label: `Fallen payout → ${TRAIL_FALLEN_PAYOUT_TIER3}`,
+    blurb: `Fallen squad members pay ${TRAIL_FALLEN_PAYOUT_TIER3} weebucks instead of ${TRAIL_FALLEN_PAYOUT_TIER2}.`,
   },
   trailLegendarySupplyDrop: {
     id: 'trailLegendarySupplyDrop',
@@ -393,9 +505,15 @@ export const TRAIL_SHOP_UNLOCKS = {
 export const TRAIL_SHOP_ORDER = [
   'trailRunsTier1',
   'trailRunsTier2',
+  'trailRunsTier3',
+  'trailRunsTier4',
   'trailForFun',
   'trailSurvivorPayoutTier1',
   'trailFallenPayoutTier1',
+  'trailSurvivorPayoutTier2',
+  'trailFallenPayoutTier2',
+  'trailSurvivorPayoutTier3',
+  'trailFallenPayoutTier3',
   'trailStormResist10',
   'trailStormResist20',
   'trailFightResist10',
@@ -448,7 +566,7 @@ export const FORTHANG_SHOP_UNLOCKS = Object.fromEntries(
         minutes: tier.minutes,
         kind: 'guessTimer',
         requires: previous ? `guessTimer${previous.minutes}` : null,
-        label: `Reduce the timer by 1 minute (${tier.minutes} minute timer)`,
+        label: `${tier.minutes} minute timer`,
         blurb: `Hangman attempts refill every ${tier.minutes} minutes instead of ${
           previous ? previous.minutes : GUESS_REGEN_BASE_MINUTES
         }.`,
@@ -467,8 +585,8 @@ function defaultUnlocks() {
     tournamentWinReward: 0,
     starSlots: BASE_STAR_BETS,
     boostSlots: BASE_BOOST_BETS,
-    starDicePlus: false,
-    boostDicePlus: false,
+    starDiceBonus: STAR_BET_BONUS_DICE,
+    boostDiceBonus: BOOST_BET_BONUS_DICE,
     randomSelect: false,
     catalogCompleteBonusPaid: false,
     dailyBetRuns: BASE_DAILY_BET_RUNS,
@@ -508,21 +626,28 @@ function migrateLegacyDailyRuns(unlocks) {
   const rawBet = Number(unlocks.dailyBetRuns);
   // Old free default was 5; old purchased tiers were 7 then 10.
   let dailyBetRuns = BASE_DAILY_BET_RUNS;
-  if (rawBet >= LEGACY_DAILY_RUNS_TIER2 || rawBet === 7) {
-    dailyBetRuns = DAILY_BET_RUNS_TIER2;
+  if (rawBet >= LEGACY_DAILY_RUNS_TIER2 || rawBet === MAX_DAILY_RUNS) {
+    dailyBetRuns = MAX_DAILY_RUNS;
   } else if (rawBet === LEGACY_DAILY_BET_RUNS_BASE) {
     dailyBetRuns = BASE_DAILY_BET_RUNS;
   }
 
   const rawTrail = Number(unlocks.dailyTrailRuns);
   let dailyTrailRuns = BASE_DAILY_TRAIL_RUNS;
-  if (rawTrail >= LEGACY_DAILY_RUNS_TIER2) {
-    dailyTrailRuns = DAILY_TRAIL_RUNS_TIER2;
-  } else if (rawTrail === DAILY_TRAIL_RUNS_TIER1) {
-    dailyTrailRuns = DAILY_TRAIL_RUNS_TIER1;
+  if (rawTrail >= LEGACY_DAILY_RUNS_TIER2 || rawTrail === MAX_DAILY_RUNS) {
+    dailyTrailRuns = MAX_DAILY_RUNS;
+  } else if (rawTrail === 5) {
+    dailyTrailRuns = 5;
   }
 
   return { dailyBetRuns, dailyTrailRuns };
+}
+
+function normalizeTrailPayout(raw, base, steps, legacy) {
+  const value = Number(raw);
+  if (steps.includes(value)) return value;
+  if (value === legacy) return steps[0];
+  return base;
 }
 
 function normalizeUnlocks(unlocks) {
@@ -552,15 +677,8 @@ function normalizeUnlocks(unlocks) {
     ({ dailyBetRuns, dailyTrailRuns } = migrateLegacyDailyRuns(unlocks));
     runsCapsMigratedV2 = true;
   } else {
-    dailyBetRuns =
-      unlocks.dailyBetRuns === DAILY_BET_RUNS_TIER2 || unlocks.dailyBetRuns === DAILY_BET_RUNS_TIER1
-        ? unlocks.dailyBetRuns
-        : BASE_DAILY_BET_RUNS;
-    dailyTrailRuns =
-      unlocks.dailyTrailRuns === DAILY_TRAIL_RUNS_TIER2 ||
-      unlocks.dailyTrailRuns === DAILY_TRAIL_RUNS_TIER1
-        ? unlocks.dailyTrailRuns
-        : BASE_DAILY_TRAIL_RUNS;
+    dailyBetRuns = purchasedDailyRuns(unlocks.dailyBetRuns, BASE_DAILY_BET_RUNS);
+    dailyTrailRuns = purchasedDailyRuns(unlocks.dailyTrailRuns, BASE_DAILY_TRAIL_RUNS);
   }
 
   let top8Reward;
@@ -571,23 +689,26 @@ function normalizeUnlocks(unlocks) {
     ({ top8Reward, top64Reward, tournamentWinReward } = migrateBettingPayoutRewards(unlocks));
     bettingPayoutsDoubledV1 = true;
   } else {
-    top8Reward =
-      unlocks.top8Reward === TOP8_REWARD_TIER3 ||
-      unlocks.top8Reward === TOP8_REWARD_TIER2 ||
-      unlocks.top8Reward === TOP8_REWARD_TIER1
-        ? unlocks.top8Reward
-        : 0;
-    top64Reward =
-      unlocks.top64Reward === TOP64_REWARD_TIER3 ||
-      unlocks.top64Reward === TOP64_REWARD_TIER2 ||
-      unlocks.top64Reward === TOP64_REWARD_TIER1
-        ? unlocks.top64Reward
-        : 0;
-    tournamentWinReward =
-      unlocks.tournamentWinReward === TOURNAMENT_WIN_REWARD_TIER2 ||
-      unlocks.tournamentWinReward === TOURNAMENT_WIN_REWARD_TIER1
-        ? unlocks.tournamentWinReward
-        : 0;
+    top8Reward = [TOP8_REWARD_TIER1, TOP8_REWARD_TIER2, TOP8_REWARD_TIER3, TOP8_REWARD_TIER4].includes(
+      unlocks.top8Reward,
+    )
+      ? unlocks.top8Reward
+      : 0;
+    top64Reward = [
+      TOP64_REWARD_TIER1,
+      TOP64_REWARD_TIER2,
+      TOP64_REWARD_TIER3,
+      TOP64_REWARD_TIER4,
+    ].includes(unlocks.top64Reward)
+      ? unlocks.top64Reward
+      : 0;
+    tournamentWinReward = [
+      TOURNAMENT_WIN_REWARD_TIER1,
+      TOURNAMENT_WIN_REWARD_TIER2,
+      TOURNAMENT_WIN_REWARD_TIER3,
+    ].includes(unlocks.tournamentWinReward)
+      ? unlocks.tournamentWinReward
+      : 0;
   }
 
   return {
@@ -597,8 +718,8 @@ function normalizeUnlocks(unlocks) {
     tournamentWinReward,
     starSlots,
     boostSlots,
-    starDicePlus: !!unlocks.starDicePlus,
-    boostDicePlus: !!unlocks.boostDicePlus,
+    starDiceBonus: normalizeStarDiceBonus(unlocks),
+    boostDiceBonus: normalizeBoostDiceBonus(unlocks),
     randomSelect: !!unlocks.randomSelect,
     catalogCompleteBonusPaid: !!unlocks.catalogCompleteBonusPaid,
     dailyBetRuns,
@@ -625,14 +746,18 @@ function normalizeUnlocks(unlocks) {
         ? unlocks.trailFightResist
         : 0,
     dailyTrailRuns,
-    trailSurvivorPayout:
-      unlocks.trailSurvivorPayout === TRAIL_SURVIVOR_PAYOUT_TIER1
-        ? TRAIL_SURVIVOR_PAYOUT_TIER1
-        : TRAIL_SURVIVOR_PAYOUT,
-    trailFallenPayout:
-      unlocks.trailFallenPayout === TRAIL_FALLEN_PAYOUT_TIER1
-        ? TRAIL_FALLEN_PAYOUT_TIER1
-        : TRAIL_FALLEN_PAYOUT,
+    trailSurvivorPayout: normalizeTrailPayout(
+      unlocks.trailSurvivorPayout,
+      TRAIL_SURVIVOR_PAYOUT,
+      [TRAIL_SURVIVOR_PAYOUT_TIER1, TRAIL_SURVIVOR_PAYOUT_TIER2, TRAIL_SURVIVOR_PAYOUT_TIER3],
+      LEGACY_TRAIL_SURVIVOR_PAYOUT,
+    ),
+    trailFallenPayout: normalizeTrailPayout(
+      unlocks.trailFallenPayout,
+      TRAIL_FALLEN_PAYOUT,
+      [TRAIL_FALLEN_PAYOUT_TIER1, TRAIL_FALLEN_PAYOUT_TIER2, TRAIL_FALLEN_PAYOUT_TIER3],
+      LEGACY_TRAIL_FALLEN_PAYOUT,
+    ),
     trailForFun: !!unlocks.trailForFun,
     runsCapsMigratedV2,
     bettingPayoutsDoubledV1,
@@ -795,13 +920,11 @@ function withFreshMeta(economy) {
 }
 
 export function getStarBetBonusDice(economy = loadEconomy()) {
-  return normalizeUnlocks(economy.unlocks).starDicePlus ? STAR_BET_BONUS_DICE_UPGRADED : STAR_BET_BONUS_DICE;
+  return normalizeUnlocks(economy.unlocks).starDiceBonus;
 }
 
 export function getBoostBetBonusDice(economy = loadEconomy()) {
-  return normalizeUnlocks(economy.unlocks).boostDicePlus
-    ? BOOST_BET_BONUS_DICE_UPGRADED
-    : BOOST_BET_BONUS_DICE;
+  return normalizeUnlocks(economy.unlocks).boostDiceBonus;
 }
 
 export function getBetWinPointsForPhase(phase, economy = loadEconomy(), { superBet = false } = {}) {
@@ -887,6 +1010,13 @@ export function buyShopUnlock(unlockId, economy = loadEconomy()) {
       economy: state,
     };
   }
+  if (item.requires === 'top8Tier3' && state.unlocks.top8Reward < TOP8_REWARD_TIER3) {
+    return {
+      ok: false,
+      reason: `Buy the Top 8 → ${TOP8_REWARD_TIER3} weebucks upgrade first.`,
+      economy: state,
+    };
+  }
   if (item.requires === 'top64Tier1' && state.unlocks.top64Reward < TOP64_REWARD_TIER1) {
     return {
       ok: false,
@@ -901,6 +1031,13 @@ export function buyShopUnlock(unlockId, economy = loadEconomy()) {
       economy: state,
     };
   }
+  if (item.requires === 'top64Tier3' && state.unlocks.top64Reward < TOP64_REWARD_TIER3) {
+    return {
+      ok: false,
+      reason: `Buy the Top 64 → ${TOP64_REWARD_TIER3} weebucks upgrade first.`,
+      economy: state,
+    };
+  }
   if (
     item.requires === 'tournamentWinTier1' &&
     state.unlocks.tournamentWinReward < TOURNAMENT_WIN_REWARD_TIER1
@@ -911,12 +1048,29 @@ export function buyShopUnlock(unlockId, economy = loadEconomy()) {
       economy: state,
     };
   }
-  if (item.requires === 'betRunsTier1' && state.unlocks.dailyBetRuns < DAILY_BET_RUNS_TIER1) {
+  if (
+    item.requires === 'tournamentWinTier2' &&
+    state.unlocks.tournamentWinReward < TOURNAMENT_WIN_REWARD_TIER2
+  ) {
     return {
       ok: false,
-      reason: `Buy Daily betting runs → ${DAILY_BET_RUNS_TIER1} first.`,
+      reason: `Buy Tournament win → ${TOURNAMENT_WIN_REWARD_TIER2} weebucks first.`,
       economy: state,
     };
+  }
+  if (item.requires && item.diceKind && !isShopUnlockOwned(item.requires, state)) {
+    const needed = SHOP_UNLOCKS[item.requires];
+    return { ok: false, reason: `Buy ${needed?.label || 'the previous upgrade'} first.`, economy: state };
+  }
+  if (item.requires && SHOP_UNLOCKS[item.requires]?.runs != null) {
+    const needed = SHOP_UNLOCKS[item.requires];
+    if (state.unlocks.dailyBetRuns < needed.runs) {
+      return {
+        ok: false,
+        reason: `Buy ${needed.label} first.`,
+        economy: state,
+      };
+    }
   }
   if (item.requires === 'diceRollTier1' && state.unlocks.diceRollMs > 1000) {
     return { ok: false, reason: 'Buy Dice roller → 1 second first.', economy: state };
@@ -930,23 +1084,26 @@ export function buyShopUnlock(unlockId, economy = loadEconomy()) {
 
   const already =
     (unlockId === 'simulateAll' && state.unlocks.simulateAll) ||
-    (unlockId === 'starDicePlus' && state.unlocks.starDicePlus) ||
-    (unlockId === 'boostDicePlus' && state.unlocks.boostDicePlus) ||
+    (item.diceKind === 'star' && state.unlocks.starDiceBonus >= item.dice) ||
+    (item.diceKind === 'boost' && state.unlocks.boostDiceBonus >= item.dice) ||
     (unlockId === 'randomSelect' && state.unlocks.randomSelect) ||
     (unlockId === 'superBetExtraLife' && state.unlocks.superBetExtraLife) ||
     (unlockId === 'betSeeding' && state.unlocks.betSeeding) ||
     (unlockId === 'top8Tier1' && state.unlocks.top8Reward >= TOP8_REWARD_TIER1) ||
     (unlockId === 'top8Tier2' && state.unlocks.top8Reward >= TOP8_REWARD_TIER2) ||
     (unlockId === 'top8Tier3' && state.unlocks.top8Reward >= TOP8_REWARD_TIER3) ||
+    (unlockId === 'top8Tier4' && state.unlocks.top8Reward >= TOP8_REWARD_TIER4) ||
     (unlockId === 'top64Tier1' && state.unlocks.top64Reward >= TOP64_REWARD_TIER1) ||
     (unlockId === 'top64Tier2' && state.unlocks.top64Reward >= TOP64_REWARD_TIER2) ||
     (unlockId === 'top64Tier3' && state.unlocks.top64Reward >= TOP64_REWARD_TIER3) ||
+    (unlockId === 'top64Tier4' && state.unlocks.top64Reward >= TOP64_REWARD_TIER4) ||
     (unlockId === 'tournamentWinTier1' &&
       state.unlocks.tournamentWinReward >= TOURNAMENT_WIN_REWARD_TIER1) ||
     (unlockId === 'tournamentWinTier2' &&
       state.unlocks.tournamentWinReward >= TOURNAMENT_WIN_REWARD_TIER2) ||
-    (unlockId === 'betRunsTier1' && state.unlocks.dailyBetRuns >= DAILY_BET_RUNS_TIER1) ||
-    (unlockId === 'betRunsTier2' && state.unlocks.dailyBetRuns >= DAILY_BET_RUNS_TIER2) ||
+    (unlockId === 'tournamentWinTier3' &&
+      state.unlocks.tournamentWinReward >= TOURNAMENT_WIN_REWARD_TIER3) ||
+    (item.runs != null && state.unlocks.dailyBetRuns >= item.runs) ||
     (unlockId === 'diceRollTier1' && state.unlocks.diceRollMs <= 1000) ||
     (unlockId === 'diceRollTier2' && state.unlocks.diceRollMs <= 500) ||
     (unlockId === 'rerollMatchTier1' && state.unlocks.matchRerolls >= MATCH_REROLLS_TIER1) ||
@@ -960,25 +1117,29 @@ export function buyShopUnlock(unlockId, economy = loadEconomy()) {
 
   state.points -= item.cost;
   if (unlockId === 'simulateAll') state.unlocks.simulateAll = true;
-  if (unlockId === 'starDicePlus') state.unlocks.starDicePlus = true;
-  if (unlockId === 'boostDicePlus') state.unlocks.boostDicePlus = true;
+  if (item.diceKind === 'star') state.unlocks.starDiceBonus = item.dice;
+  if (item.diceKind === 'boost') state.unlocks.boostDiceBonus = item.dice;
   if (unlockId === 'randomSelect') state.unlocks.randomSelect = true;
   if (unlockId === 'superBetExtraLife') state.unlocks.superBetExtraLife = true;
   if (unlockId === 'betSeeding') state.unlocks.betSeeding = true;
   if (unlockId === 'top8Tier1') state.unlocks.top8Reward = TOP8_REWARD_TIER1;
   if (unlockId === 'top8Tier2') state.unlocks.top8Reward = TOP8_REWARD_TIER2;
   if (unlockId === 'top8Tier3') state.unlocks.top8Reward = TOP8_REWARD_TIER3;
+  if (unlockId === 'top8Tier4') state.unlocks.top8Reward = TOP8_REWARD_TIER4;
   if (unlockId === 'top64Tier1') state.unlocks.top64Reward = TOP64_REWARD_TIER1;
   if (unlockId === 'top64Tier2') state.unlocks.top64Reward = TOP64_REWARD_TIER2;
   if (unlockId === 'top64Tier3') state.unlocks.top64Reward = TOP64_REWARD_TIER3;
+  if (unlockId === 'top64Tier4') state.unlocks.top64Reward = TOP64_REWARD_TIER4;
   if (unlockId === 'tournamentWinTier1') {
     state.unlocks.tournamentWinReward = TOURNAMENT_WIN_REWARD_TIER1;
   }
   if (unlockId === 'tournamentWinTier2') {
     state.unlocks.tournamentWinReward = TOURNAMENT_WIN_REWARD_TIER2;
   }
-  if (unlockId === 'betRunsTier1') state.unlocks.dailyBetRuns = DAILY_BET_RUNS_TIER1;
-  if (unlockId === 'betRunsTier2') state.unlocks.dailyBetRuns = DAILY_BET_RUNS_TIER2;
+  if (unlockId === 'tournamentWinTier3') {
+    state.unlocks.tournamentWinReward = TOURNAMENT_WIN_REWARD_TIER3;
+  }
+  if (item.runs != null) state.unlocks.dailyBetRuns = item.runs;
   if (unlockId === 'diceRollTier1') state.unlocks.diceRollMs = 1000;
   if (unlockId === 'diceRollTier2') state.unlocks.diceRollMs = 500;
   if (unlockId === 'rerollMatchTier1') state.unlocks.matchRerolls = MATCH_REROLLS_TIER1;
@@ -1333,25 +1494,35 @@ export function awardCatalogCompleteBonus(economy = loadEconomy()) {
 export function isShopUnlockOwned(unlockId, economy = loadEconomy()) {
   const unlocks = normalizeUnlocks(economy.unlocks);
   if (unlockId === 'simulateAll') return unlocks.simulateAll;
-  if (unlockId === 'starDicePlus') return unlocks.starDicePlus;
-  if (unlockId === 'boostDicePlus') return unlocks.boostDicePlus;
+  if (SHOP_UNLOCKS[unlockId]?.diceKind === 'star') {
+    return unlocks.starDiceBonus >= SHOP_UNLOCKS[unlockId].dice;
+  }
+  if (SHOP_UNLOCKS[unlockId]?.diceKind === 'boost') {
+    return unlocks.boostDiceBonus >= SHOP_UNLOCKS[unlockId].dice;
+  }
   if (unlockId === 'randomSelect') return unlocks.randomSelect;
   if (unlockId === 'superBetExtraLife') return unlocks.superBetExtraLife;
   if (unlockId === 'betSeeding') return unlocks.betSeeding;
   if (unlockId === 'top8Tier1') return unlocks.top8Reward >= TOP8_REWARD_TIER1;
   if (unlockId === 'top8Tier2') return unlocks.top8Reward >= TOP8_REWARD_TIER2;
   if (unlockId === 'top8Tier3') return unlocks.top8Reward >= TOP8_REWARD_TIER3;
+  if (unlockId === 'top8Tier4') return unlocks.top8Reward >= TOP8_REWARD_TIER4;
   if (unlockId === 'top64Tier1') return unlocks.top64Reward >= TOP64_REWARD_TIER1;
   if (unlockId === 'top64Tier2') return unlocks.top64Reward >= TOP64_REWARD_TIER2;
   if (unlockId === 'top64Tier3') return unlocks.top64Reward >= TOP64_REWARD_TIER3;
+  if (unlockId === 'top64Tier4') return unlocks.top64Reward >= TOP64_REWARD_TIER4;
   if (unlockId === 'tournamentWinTier1') {
     return unlocks.tournamentWinReward >= TOURNAMENT_WIN_REWARD_TIER1;
   }
   if (unlockId === 'tournamentWinTier2') {
     return unlocks.tournamentWinReward >= TOURNAMENT_WIN_REWARD_TIER2;
   }
-  if (unlockId === 'betRunsTier1') return unlocks.dailyBetRuns >= DAILY_BET_RUNS_TIER1;
-  if (unlockId === 'betRunsTier2') return unlocks.dailyBetRuns >= DAILY_BET_RUNS_TIER2;
+  if (unlockId === 'tournamentWinTier3') {
+    return unlocks.tournamentWinReward >= TOURNAMENT_WIN_REWARD_TIER3;
+  }
+  if (SHOP_UNLOCKS[unlockId]?.runs != null) {
+    return unlocks.dailyBetRuns >= SHOP_UNLOCKS[unlockId].runs;
+  }
   if (unlockId === 'diceRollTier1') return unlocks.diceRollMs <= 1000;
   if (unlockId === 'diceRollTier2') return unlocks.diceRollMs <= 500;
   if (unlockId === 'rerollMatchTier1') return unlocks.matchRerolls >= MATCH_REROLLS_TIER1;
@@ -1423,12 +1594,22 @@ export function isShopUnlockAvailable(unlockId, economy = loadEconomy()) {
   if (unlockId === 'simulateAll') return otherBettingUnlocksOwned(economy);
   if (unlockId === 'top8Tier2') return unlocks.top8Reward >= TOP8_REWARD_TIER1;
   if (unlockId === 'top8Tier3') return unlocks.top8Reward >= TOP8_REWARD_TIER2;
+  if (unlockId === 'top8Tier4') return unlocks.top8Reward >= TOP8_REWARD_TIER3;
   if (unlockId === 'top64Tier2') return unlocks.top64Reward >= TOP64_REWARD_TIER1;
   if (unlockId === 'top64Tier3') return unlocks.top64Reward >= TOP64_REWARD_TIER2;
+  if (unlockId === 'top64Tier4') return unlocks.top64Reward >= TOP64_REWARD_TIER3;
   if (unlockId === 'tournamentWinTier2') {
     return unlocks.tournamentWinReward >= TOURNAMENT_WIN_REWARD_TIER1;
   }
-  if (unlockId === 'betRunsTier2') return unlocks.dailyBetRuns >= DAILY_BET_RUNS_TIER1;
+  if (unlockId === 'tournamentWinTier3') {
+    return unlocks.tournamentWinReward >= TOURNAMENT_WIN_REWARD_TIER2;
+  }
+  if (SHOP_UNLOCKS[unlockId]?.requires && SHOP_UNLOCKS[SHOP_UNLOCKS[unlockId].requires]?.runs != null) {
+    return unlocks.dailyBetRuns >= SHOP_UNLOCKS[SHOP_UNLOCKS[unlockId].requires].runs;
+  }
+  if (SHOP_UNLOCKS[unlockId]?.diceKind && SHOP_UNLOCKS[unlockId].requires) {
+    return isShopUnlockOwned(SHOP_UNLOCKS[unlockId].requires, economy);
+  }
   if (unlockId === 'diceRollTier2') return unlocks.diceRollMs <= 1000;
   if (unlockId === 'rerollMatchTier2') return unlocks.matchRerolls >= MATCH_REROLLS_TIER1;
   if (unlockId === 'rerollMatchTier3') return unlocks.matchRerolls >= MATCH_REROLLS_TIER2;

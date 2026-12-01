@@ -1690,6 +1690,19 @@
   font-size: 1.15rem;
 }
 
+.shop-subsection-title {
+  margin: 0.15rem 0 0.55rem;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: #dbe4ff;
+}
+
+.shop-divider {
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  margin: 1.15rem 0 0.9rem;
+}
+
 .shop-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -1178,7 +1178,7 @@ export async function playTrailMatch({
       S.shockSkip = true;
       S.shockUser = user;
       S.shockEnemy = enemy;
-      log('The lightning shocks that squad again on your next action.');
+      log("The lightning shocks that squad again on your next action. You can't flee until it lands.");
     }
     spend();
     return ['used', dmg];
@@ -1410,6 +1410,8 @@ export async function playTrailMatch({
     S.shockEnemy = null;
   };
 
+  const lightningActive = () => S.shockLeft > 0 || S.shockSkip;
+
   const shockTick = (enemy) => {
     if (!S.shockLeft && !S.shockSkip) return 0;
     if (S.shockEnemy && enemy !== S.shockEnemy) return 0;
@@ -1591,7 +1593,10 @@ export async function playTrailMatch({
     log(`!! THIRD PARTY! The noise drew in ${text} — and they open fire!`);
     await enemyAttacks(squadEnemy);
     if (!Object.keys(S.squad).length) return 'lost';
-    const pickOpt = await choose(['Fight them off (then finish the boss)', 'Flee (give up the boss loot)']);
+    const thirdPartyOptions = ['Fight them off (then finish the boss)'];
+    if (lightningActive()) log("The lightning is still jumping — you can't flee yet.");
+    else thirdPartyOptions.push('Flee (give up the boss loot)');
+    const pickOpt = await choose(thirdPartyOptions);
     if (pickOpt.startsWith('Flee')) {
       await fleeChase(squadEnemy);
       return 'fled';
@@ -1628,13 +1633,15 @@ export async function playTrailMatch({
       showSquad();
       showInventory();
       let deployedFortress = false;
-      const pickOpt = await choose([
+      const fightOptions = [
         'Shoot (AR - steady)',
         'Shoot (SMG - in between)',
         'Shoot (Shotgun - big hits, can miss)',
         'Use item',
-        'Flee',
-      ]);
+      ];
+      if (lightningActive()) log("The lightning is still jumping — you can't flee yet.");
+      else fightOptions.push('Flee');
+      const pickOpt = await choose(fightOptions);
       if (pickOpt.startsWith('Shoot')) {
         const weapon = pickOpt.includes('AR') ? 'AR' : pickOpt.includes('SMG') ? 'SMG' : 'Shotgun';
         const dealt = squadAttack(enemy, weapon);
@@ -1667,10 +1674,12 @@ export async function playTrailMatch({
           hp = Math.max(0, hp - dealt);
           dropEncounterChunks(hp, maxHp, enemy);
         }
-      } else {
+      } else if (pickOpt === 'Flee') {
         clearShock();
         saveSquadWound(hp, maxHp);
         return fleeChase(enemy, hp, 0.1, fleeBonus);
+      } else {
+        continue;
       }
       if (hp <= 0) clearShock();
       else {
@@ -1963,7 +1972,9 @@ export async function playTrailMatch({
       const options = [];
       if (left.hp > 0) options.push('Attack left squad');
       if (right.hp > 0) options.push('Attack right squad');
-      options.push('Use item', 'Flee');
+      options.push('Use item');
+      if (lightningActive()) log("The lightning is still jumping — you can't flee yet.");
+      else options.push('Flee');
       const pickOpt = await choose(options);
       let deployedFortress = false;
       if (pickOpt === 'Flee') {

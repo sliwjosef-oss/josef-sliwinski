@@ -58,8 +58,47 @@ const STORM_STATUS_CLASS = {
 
 const STORM_STATUS_PHRASES = Object.values(STATUS).sort((a, b) => b.length - a.length);
 
-/** Colorize In zone / Edge of zone / Storm labels inside Trail log lines. */
-function formatTrailLogLine(line) {
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Match outfit and sidekick names as whole names. "Storm" stays plain in storm sentences. */
+function buildSkinNamePattern(outfits, sidekicks) {
+  const names = new Set();
+  for (const entry of [...(outfits || []), ...(sidekicks || [])]) {
+    const name = String(entry?.name || '').trim();
+    if (name.length >= 2) names.add(name);
+  }
+  names.delete('Storm');
+  const parts = [...names].sort((a, b) => b.length - a.length).map(escapeRegExp);
+  parts.push(String.raw`(?<![Tt]he )(?<!Faster )Storm(?! damage)(?!:)`);
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${parts.join('|')})(?![\\p{L}\\p{N}])`, 'gu');
+}
+
+function highlightSkinNames(text, pattern) {
+  if (!pattern || !text) return text ? [text] : [];
+  pattern.lastIndex = 0;
+  const nodes = [];
+  let last = 0;
+  let key = 0;
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (index > last) nodes.push(text.slice(last, index));
+    nodes.push(
+      <strong key={`skin-${key}-${index}`} className="trail-skin-name">
+        {match[0]}
+      </strong>,
+    );
+    key += 1;
+    last = index + match[0].length;
+  }
+  if (!nodes.length) return [text];
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
+/** Colorize zone labels and bold skin names inside Trail log lines. */
+function formatTrailLogLine(line, skinNamePattern) {
   const text = String(line ?? '');
   if (!text) return text;
   const nodes = [];
@@ -76,10 +115,10 @@ function formatTrailLogLine(line) {
       }
     }
     if (!match) {
-      nodes.push(remaining);
+      nodes.push(...highlightSkinNames(remaining, skinNamePattern));
       break;
     }
-    if (earliest > 0) nodes.push(remaining.slice(0, earliest));
+    if (earliest > 0) nodes.push(...highlightSkinNames(remaining.slice(0, earliest), skinNamePattern));
     nodes.push(
       <span key={`storm-${key}`} className={`trail-storm-status ${STORM_STATUS_CLASS[match]}`}>
         {match}
@@ -520,6 +559,10 @@ export default function BattleBusTrail({
   const discovered = useMemo(
     () => sortOutfitsByNumber(outfits.filter((outfit) => guessedSkinIds.includes(outfit.id))),
     [outfits, guessedSkinIds],
+  );
+  const skinNamePattern = useMemo(
+    () => buildSkinNamePattern(outfits, sidekicks),
+    [outfits, sidekicks],
   );
   const ownedSidekicks = useMemo(() => {
     const counts = new Map();
@@ -1336,7 +1379,7 @@ export default function BattleBusTrail({
               key={`${index}-${line.slice(0, 24)}`}
               className={`trail-log-line${String(line).startsWith('Override Activated') ? ' is-override' : ''}`}
             >
-              {formatTrailLogLine(line)}
+              {formatTrailLogLine(line, skinNamePattern)}
             </p>
           ))}
           <div ref={logEndRef} />

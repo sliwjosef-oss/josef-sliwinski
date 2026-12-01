@@ -2650,6 +2650,10 @@
   white-space: pre-wrap;
 }
 
+.trail-skin-name {
+  font-weight: 800;
+}
+
 .trail-log-line.is-override,
 .trail-screen.is-playing .trail-log-line.is-override {
   font-size: 1.15em;
