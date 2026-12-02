@@ -19,10 +19,10 @@ import {
   sidekickAsEntrant,
   lockTrailSidekick,
   lockTrailSkins,
-  grantRandomLoadingScreen,
   settleTrailPayout,
   spendTrailRun,
 } from '../utils/economy';
+import { grantRandomLoadingScreen } from '../utils/loadingScreens';
 import { getOutfitIconFallbackSrc, getOutfitIconSrc } from '../utils/outfits';
 import { groupOutfitsBySeason, sortOutfitsByNumber } from '../utils/seasonSort';
 import { groupOutfitsBySeries } from '../utils/seriesSort';
@@ -572,6 +572,7 @@ export default function BattleBusTrail({
   skinLevels,
   onSkinLevelsChange,
   loadingScreens = [],
+  onOwnedLoadingScreensChange = null,
   onBack,
 }) {
   const discovered = useMemo(
@@ -1035,8 +1036,8 @@ export default function BattleBusTrail({
       let economyAfter = payout.economy;
       let loadingScreen = null;
       if (match.won) {
-        const grant = grantRandomLoadingScreen(loadingScreens, economyAfter);
-        economyAfter = grant.economy;
+        const grant = grantRandomLoadingScreen(loadingScreens);
+        if (grant.ids) onOwnedLoadingScreensChange?.(grant.ids);
         loadingScreen = grant.screen;
       }
       onEconomyChange(economyAfter);

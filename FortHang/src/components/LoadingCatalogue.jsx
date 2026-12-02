@@ -2,15 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 
 export default function LoadingCatalogue({
   screens = [],
-  economy,
+  ownedLoadingScreenIds = [],
   onBack,
   onOpenSidekicks,
 }) {
   const [openId, setOpenId] = useState(null);
-  const ownedIds = useMemo(
-    () => new Set(economy?.ownedLoadingScreenIds || []),
-    [economy],
-  );
+  const ownedIds = useMemo(() => new Set(ownedLoadingScreenIds), [ownedLoadingScreenIds]);
   const open = screens.find((screen) => screen.id === openId && ownedIds.has(screen.id)) || null;
   const ownedCount = screens.filter((screen) => ownedIds.has(screen.id)).length;
 

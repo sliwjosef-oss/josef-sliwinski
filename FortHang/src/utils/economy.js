@@ -1648,30 +1648,6 @@ export function buyGuessPack(economy = loadEconomy(), pack = GUESS_PACKS[0]) {
   return { ok: true, economy: write(state), amount };
 }
 
-export function grantRandomLoadingScreen(screens, economy = loadEconomy()) {
-  const owned = new Set(economy.ownedLoadingScreenIds || []);
-  const pool = (screens || []).filter((screen) => screen?.id && !owned.has(screen.id));
-  if (!pool.length) return { economy, screen: null };
-  const screen = pool[Math.floor(Math.random() * pool.length)];
-  return {
-    screen,
-    economy: write({
-      ...economy,
-      ownedLoadingScreenIds: [...(economy.ownedLoadingScreenIds || []), screen.id],
-    }),
-  };
-}
-
-export function revokeLoadingScreen(id, economy = loadEconomy()) {
-  if (!id) return economy;
-  const owned = economy.ownedLoadingScreenIds || [];
-  if (!owned.includes(id)) return economy;
-  return write({
-    ...economy,
-    ownedLoadingScreenIds: owned.filter((ownedId) => ownedId !== id),
-  });
-}
-
 export function isMusicTrackOwned(trackId, economy = loadEconomy()) {
   return (economy.ownedMusicIds || []).includes(trackId);
 }

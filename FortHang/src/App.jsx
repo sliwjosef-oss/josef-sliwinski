@@ -31,6 +31,7 @@ import {
   normalizeGuessedSkinIds,
   saveGuessedSkinIds,
 } from './utils/progress';
+import { clearOwnedLoadingScreenIds, loadOwnedLoadingScreenIds } from './utils/loadingScreens';
 import { clearSkinLevels, loadSkinLevels } from './utils/skinLevels';
 import './App.css';
 
@@ -67,6 +68,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [guessedSkinIds, setGuessedSkinIds] = useState(loadGuessedSkinIds);
+  const [ownedLoadingScreenIds, setOwnedLoadingScreenIds] = useState(loadOwnedLoadingScreenIds);
   const [economy, setEconomy] = useState(loadEconomy);
   const [skinLevels, setSkinLevels] = useState(loadSkinLevels);
   const [achievementQueue, setAchievementQueue] = useState([]);
@@ -153,6 +155,7 @@ function App() {
 
   const handleDeleteAllData = useCallback(() => {
     setGuessedSkinIds(clearGuessedSkinIds());
+    setOwnedLoadingScreenIds(clearOwnedLoadingScreenIds());
     setSkinLevels(clearSkinLevels());
     setEconomy(resetEconomy());
     clearAchievementState();
@@ -288,7 +291,7 @@ function App() {
       {view === VIEWS.LOADING ? (
         <LoadingCatalogue
           screens={loadingScreens}
-          economy={economy}
+          ownedLoadingScreenIds={ownedLoadingScreenIds}
           onBack={() => setView(VIEWS.HANGMAN)}
           onOpenSidekicks={() => setView(VIEWS.SIDEKICKS)}
         />
@@ -330,6 +333,7 @@ function App() {
           skinLevels={skinLevels}
           onSkinLevelsChange={handleSkinLevelsChange}
           loadingScreens={loadingScreens}
+          onOwnedLoadingScreensChange={setOwnedLoadingScreenIds}
           onBack={() => setView(VIEWS.HANGMAN)}
         />
       ) : null}
@@ -344,6 +348,7 @@ function App() {
           onSkinLevelsChange={handleSkinLevelsChange}
           onHoldAchievements={setHoldAchievements}
           loadingScreens={loadingScreens}
+          onOwnedLoadingScreensChange={setOwnedLoadingScreenIds}
           onBack={() => setView(VIEWS.HANGMAN)}
         />
       ) : null}

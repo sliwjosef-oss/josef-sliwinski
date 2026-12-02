@@ -68,12 +68,11 @@ import {
   hasSuperBetExtraLifeUnlock,
   sidekickAsEntrant,
   getDiceRollMs,
-  grantRandomLoadingScreen,
   lockBetSkins,
-  revokeLoadingScreen,
   spendBettingRun,
   unlockBetSkins,
 } from '../utils/economy';
+import { grantRandomLoadingScreen, revokeOwnedLoadingScreen } from '../utils/loadingScreens';
 import { getOutfitIconFallbackSrc, getOutfitIconSrc } from '../utils/outfits';
 import { isSkinGuessed } from '../utils/progress';
 import { groupOutfitsBySeason, sortOutfitsByNumber } from '../utils/seasonSort';
@@ -1142,6 +1141,7 @@ export default function FortSort({
   onSkinLevelsChange,
   onHoldAchievements = null,
   loadingScreens = [],
+  onOwnedLoadingScreensChange = null,
   onBack,
 }) {
   const sidekickBetting = hasAchievement('sidekicks-50');
@@ -1655,8 +1655,8 @@ export default function FortSort({
           !loadingScreenAwardedId &&
           loadingScreens.length
         ) {
-          const grant = grantRandomLoadingScreen(loadingScreens, economyState);
-          economyState = grant.economy;
+          const grant = grantRandomLoadingScreen(loadingScreens);
+          if (grant.ids) onOwnedLoadingScreensChange?.(grant.ids);
           if (grant.screen) {
             loadingScreenAwardedId = grant.screen.id;
             unlockedLoadingScreen = grant.screen;
@@ -1773,7 +1773,7 @@ export default function FortSort({
           championBonusPaid = false;
         }
         if (loadingScreenAwardedId) {
-          economyState = revokeLoadingScreen(loadingScreenAwardedId, economyState);
+          onOwnedLoadingScreensChange?.(revokeOwnedLoadingScreen(loadingScreenAwardedId));
           loadingScreenAwardedId = null;
         }
         if (xpAwarded && standings?.placeById) {
@@ -2081,7 +2081,7 @@ export default function FortSort({
     let nextEconomy = economy;
     if (earned > 0) nextEconomy = addPoints(-earned, nextEconomy);
     if (tournament.loadingScreenAwardedId) {
-      nextEconomy = revokeLoadingScreen(tournament.loadingScreenAwardedId, nextEconomy);
+      onOwnedLoadingScreensChange?.(revokeOwnedLoadingScreen(tournament.loadingScreenAwardedId));
     }
     if (tournament.betting && betIds.length) nextEconomy = unlockBetSkins(betIds, nextEconomy);
     if (nextEconomy !== economy) onEconomyChange(nextEconomy);
