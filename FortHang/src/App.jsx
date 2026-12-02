@@ -177,8 +177,20 @@ function App() {
       }
       if (event.detail?.economy) setEconomy(event.detail.economy);
     };
+    const onLoadingScreen = (event) => {
+      const popup = event.detail?.popup;
+      if (!popup) return;
+      window.setTimeout(() => {
+        if (holdAchievementsRef.current) heldAchievementsRef.current.push(popup);
+        else setAchievementQueue((current) => [...current, popup]);
+      }, 0);
+    };
     window.addEventListener('forthang-achievements', onUnlock);
-    return () => window.removeEventListener('forthang-achievements', onUnlock);
+    window.addEventListener('forthang-loading-screen', onLoadingScreen);
+    return () => {
+      window.removeEventListener('forthang-achievements', onUnlock);
+      window.removeEventListener('forthang-loading-screen', onLoadingScreen);
+    };
   }, []);
 
   useEffect(() => {

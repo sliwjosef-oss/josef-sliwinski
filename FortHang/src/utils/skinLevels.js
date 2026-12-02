@@ -21,8 +21,8 @@ export function levelFromXp(xp) {
 }
 
 export function getMinRollForLevel(level) {
-  if (level >= 5) return 21;
-  if (level >= 3) return 11;
+  if (level >= 10) return 21;
+  if (level >= 5) return 11;
   if (level >= 1) return 6;
   return 1;
 }

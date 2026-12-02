@@ -249,7 +249,7 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           super bets to {STAR_BETS_TIER1}, then {STAR_BETS_TIER2}, and bets to {BOOST_BETS_TIER1}, then{' '}
           {BOOST_BETS_TIER2}. Shop upgrades raise the dice bonuses. Placement XP is 1st 200, 2nd–4th 100, 5th–7th 50, and 25
           otherwise. Levels permanently add dice (level 2: +1, level 4: +2, level 5+: +3, level 10: +4) and reroll
-          anything under the floor (level 1: reroll 1–5, level 3: reroll 1–10, level 5+: reroll 1–20),
+          anything under the floor (levels 1–4: reroll 1–5, levels 5–9: reroll 1–10, level 10: reroll 1–20),
           even for non-bets.
           Base payout is {BET_WIN_POINTS} weebucks per bet win. Winning the tournament pays{' '}
           {TOURNAMENT_WIN_POINTS} weebucks. Bets lock until 6:00 AM Central Time. Betting
@@ -511,13 +511,13 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
         <p>Higher levels also set a floor on each d100 in Simulate / Betting. A roll under that floor is discarded and rolled again:</p>
         <ul>
           <li>
-            <strong>Level 1+</strong> — reroll 1–5
+            <strong>Levels 1–4</strong> — reroll 1–5
           </li>
           <li>
-            <strong>Level 3+</strong> — reroll 1–10
+            <strong>Levels 5–9</strong> — reroll 1–10
           </li>
           <li>
-            <strong>Level 5+</strong> — reroll 1–20
+            <strong>Level 10</strong> — reroll 1–20
           </li>
         </ul>
         <p>Battle Bus Trail bonuses also scale with skin level:</p>

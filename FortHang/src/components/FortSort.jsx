@@ -1601,6 +1601,7 @@ export default function FortSort({
     let championBonusPaid = !!run.championBonusPaid;
     let xpAwarded = !!run.xpAwarded;
     let loadingScreenAwardedId = run.loadingScreenAwardedId || null;
+    let unlockedLoadingScreen = null;
     let bettingNote = null;
     const statusNotes = [];
     const extraLifeById =
@@ -1658,7 +1659,7 @@ export default function FortSort({
           economyState = grant.economy;
           if (grant.screen) {
             loadingScreenAwardedId = grant.screen.id;
-            statusNotes.push(`Loading screen unlocked: ${grant.screen.name}.`);
+            unlockedLoadingScreen = grant.screen;
           }
         }
       }
@@ -1677,6 +1678,19 @@ export default function FortSort({
     const nextEconomy = pointsGain > 0 ? addPoints(pointsGain, economyState) : economyState;
     if (nextEconomy !== economy) onEconomyChange(nextEconomy);
     if (bettingNote) noteBettingResult(bettingNote, { sidekicks });
+    if (unlockedLoadingScreen) {
+      window.dispatchEvent(
+        new CustomEvent('forthang-loading-screen', {
+          detail: {
+            popup: {
+              id: `loading-${unlockedLoadingScreen.id}`,
+              headline: `Loading screen unlocked - ${unlockedLoadingScreen.name}`,
+              icon: unlockedLoadingScreen.icon,
+            },
+          },
+        }),
+      );
+    }
     const next = {
       ...run,
       history: result.history,

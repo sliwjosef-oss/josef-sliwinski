@@ -834,7 +834,7 @@ export async function playTrailMatch({
     if (endgameNoted || S.playersLeft > ENDGAME_LOCK) return;
     endgameNoted = true;
     log(
-      'Only 10 players left. Other squads still drop, but slowly, until one squad is left with you. The biggest squad almost never loses anyone. Ambushes are much more common now.',
+      'Only 10 players left.',
     );
   };
   const inFinalCircle = () => S.playersLeft <= ENDGAME_LOCK;
@@ -2058,7 +2058,9 @@ export async function playTrailMatch({
       let deployedFortress = false;
       if (pickOpt === 'Flee') {
         clearShock();
-        const foe = left.hp > 0 ? left : right;
+        const foe = [left, right].find((side) => side.hp > 0) || left;
+        if (foe.squad && foe.members?.length) setEncounter(foe.squad, foe.members);
+        emitEnemyStatus(foe.enemy, foe.hp, foe.maxHp);
         await fleeChase(foe.enemy, foe.hp, 0.1, 0);
         return;
       }

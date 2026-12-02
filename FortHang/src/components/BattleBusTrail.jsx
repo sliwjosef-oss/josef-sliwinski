@@ -1053,6 +1053,19 @@ export default function BattleBusTrail({
       const xpResult = awardXpAmounts(skinLevels, xpAwards);
       onSkinLevelsChange?.(xpResult.levels);
       noteTrailResult(match, { sidekicks });
+      if (loadingScreen) {
+        window.dispatchEvent(
+          new CustomEvent('forthang-loading-screen', {
+            detail: {
+              popup: {
+                id: `loading-${loadingScreen.id}`,
+                headline: `Loading screen unlocked - ${loadingScreen.name}`,
+                icon: loadingScreen.icon,
+              },
+            },
+          }),
+        );
+      }
 
       setResult({
         ...match,
@@ -1430,9 +1443,6 @@ export default function BattleBusTrail({
         {screen === 'result' && result ? (
           <div className="trail-result">
             <h2>{result.won ? 'Victory Royale!' : `Placed #${result.placement}`}</h2>
-            {result.loadingScreen ? (
-              <p className="hint">Loading screen unlocked: {result.loadingScreen.name}</p>
-            ) : null}
             <div className="import-actions">
               <button type="button" className="primary-button" onClick={() => setFieldMenu('players')}>
                 Results

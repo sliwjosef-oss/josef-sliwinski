@@ -86,7 +86,7 @@ export const BOOST_BETS_TIER2 = 20;
 export const MAX_STAR_BETS = STAR_BETS_TIER2;
 /** @deprecated use getMaxBoostBets(economy) */
 export const MAX_BOOST_BETS = BOOST_BETS_TIER2;
-export const STAR_BET_BONUS_DICE = 3;
+export const STAR_BET_BONUS_DICE = 2;
 export const BOOST_BET_BONUS_DICE = 1;
 /** Each shop step adds 1 die. Bought in order. */
 export const BOOST_DICE_STEPS = [
@@ -94,8 +94,8 @@ export const BOOST_DICE_STEPS = [
   { dice: 3, cost: 1500 },
 ];
 export const STAR_DICE_STEPS = [
-  { dice: 4, cost: 1000 },
-  { dice: 5, cost: 2000 },
+  { dice: 3, cost: 1000 },
+  { dice: 4, cost: 2000 },
 ];
 /** Hard Mode: extra dice for every skin that is not a bet or super bet. */
 export const HARD_FIELD_BONUS_DICE = 2;
@@ -167,8 +167,11 @@ function diceBonusUnlocks(kind) {
 
 function normalizeStarDiceBonus(unlocks) {
   const raw = Number(unlocks?.starDiceBonus);
+  if (!unlocks?.starDiceReducedV1) {
+    const legacy = unlocks?.starDicePlus ? 5 : [3, 4, 5].includes(raw) ? raw : 3;
+    return legacy - 1;
+  }
   if (STAR_DICE_STEPS.some((step) => step.dice === raw)) return raw;
-  if (unlocks?.starDicePlus) return STAR_DICE_STEPS[STAR_DICE_STEPS.length - 1].dice;
   return STAR_BET_BONUS_DICE;
 }
 
@@ -604,6 +607,7 @@ function defaultUnlocks() {
     trailForFun: false,
     runsCapsMigratedV2: true,
     bettingPayoutsDoubledV1: true,
+    starDiceReducedV1: true,
     guessRegenMinutes: GUESS_REGEN_BASE_MINUTES,
   };
 }
@@ -761,6 +765,7 @@ function normalizeUnlocks(unlocks) {
     trailForFun: !!unlocks.trailForFun,
     runsCapsMigratedV2,
     bettingPayoutsDoubledV1,
+    starDiceReducedV1: true,
     dailyGuessBase: [60, 70, 80].includes(unlocks.dailyGuessBase) ? unlocks.dailyGuessBase : DAILY_GUESS_BASE,
     guessRegenMinutes:
       Number.isInteger(Number(unlocks.guessRegenMinutes)) &&
