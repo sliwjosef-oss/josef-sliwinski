@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'fort-hang-skin-levels-v1';
 
-export const MAX_SKIN_LEVEL = 5;
+export const MAX_SKIN_LEVEL = 10;
+export const GOLD_SKIN_LEVEL = 5;
 /**
  * Cumulative XP required to reach each level.
  * Level n costs n × 100 XP: 100, then 200 more (300 total), then 300 more (600 total), and so on.
@@ -29,9 +30,10 @@ export function getMinRollForLevel(level) {
 /**
  * Permanent extra dice (★) from skin level. Stacks with bet / super-bet bonuses
  * and applies even when the skin is not selected as a bet.
- * Level 2 → +1, level 4 → +2, level 5 → +3.
+ * Level 2 → +1, level 4 → +2, level 5 → +3, level 10 → +4.
  */
 export function getLevelBonusDice(level) {
+  if (level >= 10) return 4;
   if (level >= 5) return 3;
   if (level >= 4) return 2;
   if (level >= 2) return 1;
@@ -45,16 +47,20 @@ export function getTrailStartHp() {
 
 /**
  * Outgoing fight damage for a Trail squad skin.
- * Level 1 → 1.2x, 2 → 1.4x, 3 → 1.6x, 4 → 1.8x, 5 → 2x.
+ * Each level adds 0.1x. Level 1 → 1.1x, level 10 → 2x.
  */
 export function getTrailDamageMultiplier(level) {
-  const lv = Math.max(0, Math.floor(Number(level) || 0));
-  if (lv >= 5) return 2;
-  if (lv === 4) return 1.8;
-  if (lv === 3) return 1.6;
-  if (lv === 2) return 1.4;
-  if (lv === 1) return 1.2;
-  return 1;
+  const lv = Math.max(0, Math.min(MAX_SKIN_LEVEL, Math.floor(Number(level) || 0)));
+  if (lv <= 0) return 1;
+  return 1 + lv / 10;
+}
+
+/** Gold from level 5 through 9. Rainbow at level 10. */
+export function skinLevelFrameClass(level) {
+  const lv = Math.floor(Number(level) || 0);
+  if (lv >= MAX_SKIN_LEVEL) return 'level-rainbow';
+  if (lv >= GOLD_SKIN_LEVEL) return 'level-max';
+  return '';
 }
 
 /** Fraction of fight damage ignored at this skin level. */

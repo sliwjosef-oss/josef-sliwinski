@@ -844,6 +844,8 @@ export const MUSIC_SHOP_IDS = [
   'too-free-to-belong',
   'when-the-sky-cracks',
   'flat-tires-and-final-circles',
+  'welcome-home-flakey',
+  'panic-on-the-dance-floor',
 ];
 
 /** Songs that used to be sold, kept if already purchased, now earned from achievements. */
@@ -872,6 +874,9 @@ function read() {
               (MUSIC_SHOP_IDS.includes(id) || LEGACY_OWNED_MUSIC_IDS.includes(id)),
           )
       : [],
+    ownedLoadingScreenIds: Array.isArray(parsed.ownedLoadingScreenIds)
+      ? parsed.ownedLoadingScreenIds.filter((id) => typeof id === 'string')
+      : [],
       daily: normalizeDaily(parsed.daily, unlocks.dailyGuessBase, Date.now(), regenMsFor(unlocks)),
       dailyBetRuns: normalizeDailyBetRuns(parsed.dailyBetRuns),
       dailyTrailRuns: normalizeDailyTrailRuns(parsed.dailyTrailRuns),
@@ -896,6 +901,7 @@ function defaultEconomy() {
     points: 0,
     ownedSidekickIds: [],
     ownedMusicIds: [],
+    ownedLoadingScreenIds: [],
     daily: { stock: DAILY_GUESS_BASE, updatedAt: Date.now() },
     dailyBetRuns: { dayKey: guessDayKey(), used: 0 },
     dailyTrailRuns: { dayKey: guessDayKey(), used: 0 },
@@ -1632,6 +1638,30 @@ export function buyGuessPack(economy = loadEconomy(), pack = GUESS_PACKS[0]) {
   state.points -= cost;
   state.daily = { stock: state.daily.stock + amount, updatedAt: state.daily.updatedAt };
   return { ok: true, economy: write(state), amount };
+}
+
+export function grantRandomLoadingScreen(screens, economy = loadEconomy()) {
+  const owned = new Set(economy.ownedLoadingScreenIds || []);
+  const pool = (screens || []).filter((screen) => screen?.id && !owned.has(screen.id));
+  if (!pool.length) return { economy, screen: null };
+  const screen = pool[Math.floor(Math.random() * pool.length)];
+  return {
+    screen,
+    economy: write({
+      ...economy,
+      ownedLoadingScreenIds: [...(economy.ownedLoadingScreenIds || []), screen.id],
+    }),
+  };
+}
+
+export function revokeLoadingScreen(id, economy = loadEconomy()) {
+  if (!id) return economy;
+  const owned = economy.ownedLoadingScreenIds || [];
+  if (!owned.includes(id)) return economy;
+  return write({
+    ...economy,
+    ownedLoadingScreenIds: owned.filter((ownedId) => ownedId !== id),
+  });
 }
 
 export function isMusicTrackOwned(trackId, economy = loadEconomy()) {

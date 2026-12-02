@@ -61,7 +61,7 @@ export default function SidekickCatalogue({
   sidekicks,
   economy,
   onBack,
-  onOpenCatalogue,
+  onOpenLoading,
 }) {
   const ownedCount = sidekicks.filter((sidekick) => isSidekickOwned(economy, sidekick.id)).length;
   const totalCopies = economy.ownedSidekickIds?.length ?? 0;
@@ -93,8 +93,8 @@ export default function SidekickCatalogue({
       </div>
 
       <nav className="catalogue-sort-bar catalogue-sort-bar--single" aria-label="Sidekick catalogue actions">
-        <button type="button" className="catalogue-sort-button" onClick={onOpenCatalogue}>
-          Skin Catalogue
+        <button type="button" className="catalogue-sort-button" onClick={onOpenLoading}>
+          Loading Screens
         </button>
       </nav>
     </div>

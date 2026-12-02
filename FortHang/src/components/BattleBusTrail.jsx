@@ -19,6 +19,7 @@ import {
   sidekickAsEntrant,
   lockTrailSidekick,
   lockTrailSkins,
+  grantRandomLoadingScreen,
   settleTrailPayout,
   spendTrailRun,
 } from '../utils/economy';
@@ -26,7 +27,6 @@ import { getOutfitIconFallbackSrc, getOutfitIconSrc } from '../utils/outfits';
 import { groupOutfitsBySeason, sortOutfitsByNumber } from '../utils/seasonSort';
 import { groupOutfitsBySeries } from '../utils/seriesSort';
 import {
-  MAX_SKIN_LEVEL,
   awardXpAmounts,
   getSkinLevel,
   levelFromXp,
@@ -35,6 +35,7 @@ import {
   getTrailDamageMultiplier,
   getTrailStartHp,
   getTrailStormDamageResist,
+  skinLevelFrameClass,
   sortOutfitsByLevel,
 } from '../utils/skinLevels';
 import { bindPageAudio, releasePageAudio, setMenuMusicBlocked } from '../audio/menuMusic';
@@ -482,14 +483,29 @@ function SquadStatusBar({ members }) {
                 ) : (
                   <div className="icon-placeholder">{member.sidekick ? 'S' : '?'}</div>
                 )}
+                {member.leader ? (
+                  <span className="trail-crown" title="Party leader" aria-label="Party leader">
+                    👑
+                  </span>
+                ) : null}
                 {dead ? <span className="trail-squad-x" aria-hidden="true" /> : null}
               </div>
             </div>
             <p className="trail-squad-name" title={member.name || ''}>
               {empty ? (member.sidekick ? 'Sidekick' : 'Skin') : member.name}
             </p>
-            {!empty && !dead && member.dancingRounds > 0 ? (
-              <p className="trail-squad-dance">Dancing ({member.dancingRounds})</p>
+            {!empty && !dead && (member.dancingRounds > 0 || member.afkTurns > 0 || member.lagRounds > 0) ? (
+              <p className="trail-squad-statuses">
+                {member.dancingRounds > 0 ? (
+                  <span className="trail-squad-dance">💃 {member.dancingRounds}</span>
+                ) : null}
+                {member.afkTurns > 0 ? (
+                  <span className="trail-squad-afk">💤 {member.afkTurns}</span>
+                ) : null}
+                {member.lagRounds > 0 ? (
+                  <span className="trail-squad-lag">📶 {member.lagRounds}</span>
+                ) : null}
+              </p>
             ) : null}
             <div className="trail-bars" aria-hidden={empty}>
               {!empty && !dead && shield > 0 ? (
@@ -529,6 +545,7 @@ function buildSelectMembers({ partyIds, sidekickId, outfits, sidekicks, skinLeve
       maxHp: maxHp || 100,
       shield: 0,
       alive: Boolean(outfit),
+      leader: index === 0 && Boolean(outfit),
     };
   });
   const sidekick = sidekickId ? sidekicks.find((entry) => entry.id === sidekickId) : null;
@@ -554,6 +571,7 @@ export default function BattleBusTrail({
   onEconomyChange,
   skinLevels,
   onSkinLevelsChange,
+  loadingScreens = [],
   onBack,
 }) {
   const discovered = useMemo(
@@ -765,6 +783,9 @@ export default function BattleBusTrail({
         maxHp: member.maxHp ?? 100,
         shield: member.shield,
         alive: member.alive,
+        leader: Boolean(member.leader),
+        afkTurns: member.afkTurns || 0,
+        lagRounds: member.lagRounds || 0,
         dancingRounds: member.dancingRounds || 0,
       };
     });
@@ -1011,7 +1032,14 @@ export default function BattleBusTrail({
         },
         runEconomy,
       );
-      onEconomyChange(payout.economy);
+      let economyAfter = payout.economy;
+      let loadingScreen = null;
+      if (match.won) {
+        const grant = grantRandomLoadingScreen(loadingScreens, economyAfter);
+        economyAfter = grant.economy;
+        loadingScreen = grant.screen;
+      }
+      onEconomyChange(economyAfter);
 
       const xpAwards = [];
       const squadXp = [];
@@ -1035,6 +1063,7 @@ export default function BattleBusTrail({
         survivorPay: payout.survivorPay,
         fallenPay: payout.fallenPay,
         bonusWeebucks: payout.bonusWeebucks || 0,
+        loadingScreen,
         xpAwards,
         squadXp,
         levelsAfter: xpResult.levels,
@@ -1139,9 +1168,9 @@ export default function BattleBusTrail({
       <button
         key={outfit.id}
         type="button"
-        className={`catalogue-card fort-sort-pick revealed ${
-          level >= MAX_SKIN_LEVEL ? 'level-max' : ''
-        } ${selected ? 'is-selected' : ''} ${locked ? 'is-locked' : ''}`}
+        className={`catalogue-card fort-sort-pick revealed ${skinLevelFrameClass(level)} ${
+          selected ? 'is-selected' : ''
+        } ${locked ? 'is-locked' : ''}`}
         onClick={() => toggleParty(outfit.id)}
         disabled={partyIds.length >= 4 && !selected}
       >
@@ -1401,6 +1430,9 @@ export default function BattleBusTrail({
         {screen === 'result' && result ? (
           <div className="trail-result">
             <h2>{result.won ? 'Victory Royale!' : `Placed #${result.placement}`}</h2>
+            {result.loadingScreen ? (
+              <p className="hint">Loading screen unlocked: {result.loadingScreen.name}</p>
+            ) : null}
             <div className="import-actions">
               <button type="button" className="primary-button" onClick={() => setFieldMenu('players')}>
                 Results

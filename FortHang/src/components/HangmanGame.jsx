@@ -140,7 +140,7 @@ function MenuLinks({
         Skin Catalogue
       </button>
       <button type="button" className="secondary-button menu-tile menu-tile-sidekicks" onClick={onOpenSidekicks}>
-        Sidekick Catalogue
+        Other Catalogues
       </button>
       {onOpenTrail ? (
         <FeatureButton

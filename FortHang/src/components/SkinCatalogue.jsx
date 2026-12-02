@@ -8,7 +8,7 @@ import {
 import { countDiscoveredSkins, isSeasonComplete, isSkinGuessed } from '../utils/progress';
 import { groupOutfitsBySeason, sortOutfitsByNumber } from '../utils/seasonSort';
 import { groupOutfitsBySeries } from '../utils/seriesSort';
-import { MAX_SKIN_LEVEL, getSkinLevel, getSkinXp, xpProgress } from '../utils/skinLevels';
+import { getSkinLevel, getSkinXp, skinLevelFrameClass, xpProgress } from '../utils/skinLevels';
 
 const SORT_MODES = {
   NUMBER: 'number',
@@ -54,9 +54,7 @@ function CatalogueCard({ outfit, guessedSkinIds, skinLevels }) {
   return (
     <article
       key={outfit.id}
-      className={`catalogue-card ${isRevealed ? 'revealed' : 'hidden'} ${
-        level >= MAX_SKIN_LEVEL ? 'level-max' : ''
-      }`}
+      className={`catalogue-card ${isRevealed ? 'revealed' : 'hidden'} ${skinLevelFrameClass(level)}`}
     >
       <span className="catalogue-number">{outfit.number}.</span>
       <div className="catalogue-image-wrap">
@@ -122,7 +120,6 @@ export default function SkinCatalogue({
   guessedSkinIds,
   skinLevels = {},
   onBack,
-  onOpenSidekicks,
 }) {
   const [sortMode, setSortMode] = useState(SORT_MODES.NUMBER);
 
@@ -187,7 +184,7 @@ export default function SkinCatalogue({
         )}
       </div>
 
-      <nav className="catalogue-sort-bar" aria-label="Catalogue actions">
+      <nav className="catalogue-sort-bar catalogue-sort-bar--three" aria-label="Catalogue actions">
         <button
           type="button"
           className={`catalogue-sort-button ${sortMode === SORT_MODES.NUMBER ? 'active' : ''}`}
@@ -208,9 +205,6 @@ export default function SkinCatalogue({
           onClick={() => setSortMode(SORT_MODES.SERIES)}
         >
           Series
-        </button>
-        <button type="button" className="catalogue-sort-button sort-divider" onClick={onOpenSidekicks}>
-          Sidekick Catalogue
         </button>
       </nav>
 

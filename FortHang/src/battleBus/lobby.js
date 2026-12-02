@@ -173,11 +173,26 @@ export function elimTypeWeight(type, playersLeft) {
   return 0.85 + early * 0.35;
 }
 
-/** Higher weight once a squad has already lost someone, and for bots while the lobby is full. */
+/**
+ * Shorter squads lose people faster. A solo is far more likely to be the one who dies
+ * than someone in a duo, trio, or full squad. A bot who is still in a full squad is the
+ * exception: that bot outranks a solo player or a solo sweat. Shorter bot squads stay
+ * ahead of the full squad. Other short squads of players are picked off harder than sweats.
+ */
 export function deathWeight(squad, member, playersLeft) {
   if (!member?.alive) return 0;
-  const fallen = (squad.members || []).filter((entry) => !entry.alive).length;
-  return (1 + fallen * 3) * elimTypeWeight(squad?.type, playersLeft);
+  const alive = (squad.members || []).filter((entry) => entry.alive).length;
+  const sizeWeight = alive <= 1 ? 28 : alive === 2 ? 7 : alive === 3 ? 3 : 1;
+  const pickedOff = alive < 4 && squad?.type !== 'Sweats' ? 1.5 : 1;
+  const typeWeight = elimTypeWeight(squad?.type, playersLeft);
+  let weight = sizeWeight * pickedOff * typeWeight;
+  if (squad?.type === 'Bots' && typeWeight > 0) {
+    const soloPlayer = 28 * 1.5 * elimTypeWeight('Normal players', playersLeft);
+    const soloSweat = 28 * elimTypeWeight('Sweats', playersLeft);
+    const fullSquadFloor = Math.max(soloPlayer, soloSweat) * 1.5;
+    if (typeWeight < fullSquadFloor) weight *= fullSquadFloor / typeWeight;
+  }
+  return weight;
 }
 
 const OFFSCREEN_FALL_CHANCE = 0.2;

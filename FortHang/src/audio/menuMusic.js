@@ -151,6 +151,16 @@ export const MENU_TRACKS = [
     label: 'Flat Tires and Final Circles',
     file: 'Flat_Tires_and_Final_Circles.mp3',
   },
+  {
+    id: 'welcome-home-flakey',
+    label: 'Welcome Home Flakey',
+    file: 'Welcome_Home_Flakey.mp3',
+  },
+  {
+    id: 'panic-on-the-dance-floor',
+    label: 'Panic on the Dance Floor',
+    file: 'Panic_on_the_Dance_Floor.mp3',
+  },
 ];
 
 let audio = null;

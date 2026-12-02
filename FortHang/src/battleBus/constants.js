@@ -166,7 +166,7 @@ export const BOSS_ITEMS = {
   Firebending: { damage: [50, 75], uses: 3, burn: 20, rarity: 'Mythic', text: 'used' },
   Waterbending: { damage: [30, 45], uses: 4, heal: 25, rarity: 'Mythic', text: 'used' },
   Earthbending: { damage: [35, 50], uses: 3, cover: 1, rarity: 'Mythic', text: 'used' },
-  Airbending: { damage: [30, 45], uses: 4, stun: 0.4, rarity: 'Mythic', text: 'used' },
+  Airbending: { uses: 10, escape: 'Rift away', rarity: 'Mythic', text: 'used' },
   "Midas' Drum Gun": { damage: [60, 90], uses: 4, rarity: 'Mythic', text: 'used' },
   "TNTina's Boom Bow": {
     damage: [50, 80],
@@ -345,6 +345,10 @@ export const DEATH_BLURBS = {
     '{name} did not get clear of the Buggy Bomb.',
     '{name} was still too close when the Buggy Bomb went off.',
     'The Buggy Bomb did not pick favorites. {name} is gone.',
+  ],
+  crash: [
+    "{name}'s game froze, then kicked them to the lobby.",
+    '{name} lagged out and never loaded back in.',
   ],
   oregon: [
     '{name} has died of dysentery. Nobody knows how.',

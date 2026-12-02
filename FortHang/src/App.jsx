@@ -8,6 +8,7 @@ import HangmanGame from './components/HangmanGame';
 import HelpScreen from './components/HelpScreen';
 import MusicScreen from './components/MusicScreen';
 import Shop from './components/Shop';
+import LoadingCatalogue from './components/LoadingCatalogue';
 import SidekickCatalogue from './components/SidekickCatalogue';
 import SkinCatalogue from './components/SkinCatalogue';
 import {
@@ -37,6 +38,7 @@ const VIEWS = {
   HANGMAN: 'hangman',
   CATALOGUE: 'catalogue',
   SIDEKICKS: 'sidekicks',
+  LOADING: 'loading',
   SHOP: 'shop',
   FORTSORT: 'fortsort',
   TRAIL: 'trail',
@@ -61,6 +63,7 @@ function App() {
   const [view, setView] = useState(initialView);
   const [outfits, setOutfits] = useState([]);
   const [sidekicks, setSidekicks] = useState([]);
+  const [loadingScreens, setLoadingScreens] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [guessedSkinIds, setGuessedSkinIds] = useState(loadGuessedSkinIds);
@@ -102,12 +105,17 @@ function App() {
         if (!res.ok) throw new Error('Failed to load sidekick data');
         return res.json();
       }),
+      fetch(`${import.meta.env.BASE_URL}loading-screens.json?v=1151`, { cache: 'no-store' }).then((res) => {
+        if (!res.ok) throw new Error('Failed to load loading screen data');
+        return res.json();
+      }),
     ])
-      .then(([outfitData, sidekickData]) => {
+      .then(([outfitData, sidekickData, loadingScreenData]) => {
         const gameOutfits = getGameOutfits(outfitData);
         setOutfits(gameOutfits);
         const nextSidekicks = Array.isArray(sidekickData) ? sidekickData : [];
         setSidekicks(nextSidekicks);
+        setLoadingScreens(Array.isArray(loadingScreenData) ? loadingScreenData : []);
         setGuessedSkinIds((current) => {
           const normalized = normalizeGuessedSkinIds(current, gameOutfits);
           if (normalized.length !== current.length || normalized.some((id, i) => id !== current[i])) {
@@ -255,7 +263,6 @@ function App() {
           guessedSkinIds={guessedSkinIds}
           skinLevels={skinLevels}
           onBack={() => setView(VIEWS.HANGMAN)}
-          onOpenSidekicks={() => setView(VIEWS.SIDEKICKS)}
         />
       ) : null}
       {view === VIEWS.SIDEKICKS ? (
@@ -263,7 +270,15 @@ function App() {
           sidekicks={sidekicks}
           economy={economy}
           onBack={() => setView(VIEWS.HANGMAN)}
-          onOpenCatalogue={() => setView(VIEWS.CATALOGUE)}
+          onOpenLoading={() => setView(VIEWS.LOADING)}
+        />
+      ) : null}
+      {view === VIEWS.LOADING ? (
+        <LoadingCatalogue
+          screens={loadingScreens}
+          economy={economy}
+          onBack={() => setView(VIEWS.HANGMAN)}
+          onOpenSidekicks={() => setView(VIEWS.SIDEKICKS)}
         />
       ) : null}
       {view === VIEWS.SHOP ? (
@@ -302,6 +317,7 @@ function App() {
           onEconomyChange={setEconomy}
           skinLevels={skinLevels}
           onSkinLevelsChange={handleSkinLevelsChange}
+          loadingScreens={loadingScreens}
           onBack={() => setView(VIEWS.HANGMAN)}
         />
       ) : null}
@@ -315,6 +331,7 @@ function App() {
           skinLevels={skinLevels}
           onSkinLevelsChange={handleSkinLevelsChange}
           onHoldAchievements={setHoldAchievements}
+          loadingScreens={loadingScreens}
           onBack={() => setView(VIEWS.HANGMAN)}
         />
       ) : null}

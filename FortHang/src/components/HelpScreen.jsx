@@ -44,6 +44,7 @@ const DAILY_RUN_LADDER = DAILY_RUN_STEPS.map((step, index) => {
 const SECTIONS = [
   { id: 'skins', title: 'Collecting skins' },
   { id: 'sidekicks', title: 'Collecting sidekicks' },
+  { id: 'loading', title: 'Loading screens' },
   { id: 'weebucks', title: 'Weebucks' },
   { id: 'shop', title: 'Shop' },
   { id: 'betting', title: 'Betting' },
@@ -104,6 +105,16 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
         </p>
       </section>
 
+      <section id="help-loading" className="help-section">
+        <h2>Loading screens</h2>
+        <p>
+          Winning a Betting tournament with one of your bets, or earning a Victory Royale on a ranked
+          Battle Bus Trail run, unlocks one loading screen you do not already own. For Fun runs,
+          Simulate, and a tournament your bets do not win award none. Unowned screens show as
+          silhouettes. Tap an owned screen to see the full picture. Open the list from Other Catalogues.
+        </p>
+      </section>
+
       <section id="help-weebucks" className="help-section">
         <h2>Weebucks</h2>
         <p>
@@ -153,8 +164,8 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             <strong>Music</strong> — the tab appears once Music is unlocked on the main menu. Season
             Ends Tonight, Under Broken Skin, Heartbeat in the Arcade, Crates and the Stoop, One More
             Drop, Fists Clenched High, Gilded Iron Hymn, Thunder on the High Plateau, Before The
-            Map Gets Old, Too Free To Belong, When the Sky Cracks, and Flat Tires and Final Circles
-            each cost 500 weebucks. Preview starts 20 seconds into the song, fades in,
+            Map Gets Old, Too Free To Belong, When the Sky Cracks, Flat Tires and Final Circles,
+            Welcome Home Flakey, and Panic on the Dance Floor each cost 500 weebucks. Preview starts 20 seconds into the song, fades in,
             and plays for 30 seconds. Concrete Pressure and
             Break the Perimeter are already in the lobby list. Other songs are unlocked through
             Achievements.
@@ -236,8 +247,8 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           {BASE_BOOST_BETS === 1 ? 'skin' : 'skins'} (+{BOOST_BET_BONUS_DICE} dice). Achievements raise
           super bets to {STAR_BETS_TIER1}, then {STAR_BETS_TIER2}, and bets to {BOOST_BETS_TIER1}, then{' '}
           {BOOST_BETS_TIER2}. Shop upgrades raise the dice bonuses. Placement XP is 1st 200, 2nd–4th 100, 5th–7th 50, and 25
-          otherwise. Levels permanently add dice (level 2: +1, level 4: +2, level 5: +3) and reroll
-          anything under the floor (level 1: reroll 1–5, level 3: reroll 1–10, level 5: reroll 1–20),
+          otherwise. Levels permanently add dice (level 2: +1, level 4: +2, level 5+: +3, level 10: +4) and reroll
+          anything under the floor (level 1: reroll 1–5, level 3: reroll 1–10, level 5+: reroll 1–20),
           even for non-bets.
           Base payout is {BET_WIN_POINTS} weebucks per bet win. Winning the tournament pays{' '}
           {TOURNAMENT_WIN_POINTS} weebucks. Bets lock until 6:00 AM Central Time. Betting
@@ -291,8 +302,12 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             a random Legendary item. After a ranked run, that sidekick rests until the next 6:00 AM Central
             reset, the same day boundary as hangman attempts. Squad skins lock until that same
             6:00 AM Central Time reset. The top row shows health (♥) and shield (🛡). The shield bar
-            hides at 0. Fallen members are crossed out. Between turns, a squad member can go
-            AFK or take fall damage. A hard fall can eliminate them.
+            hides at 0. Fallen members are crossed out. The first skin you pick wears the crown
+            and uses the squad's items. If they fall, the crown passes to someone else at random,
+            sidekick included. A hit has a 1% chance to make that player lag: they deal half damage
+            until they go 3 rounds without taking damage. Another hit while lagging has a 30% chance
+            to crash their game. Dancing 💃, AFK 💤, and lag 📶 show on the squad icons. Between turns,
+            a squad member can go AFK or take fall damage. A hard fall can eliminate them.
           </li>
           <li>
             <strong>Enemy type</strong> — you can see who showed up, but not whether they are bots,
@@ -334,9 +349,8 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           </li>
           <li>
             <strong>XP</strong> — skins earn {TRAIL_SURVIVOR_XP} XP if they survive, {TRAIL_FALLEN_XP}{' '}
-            XP if they fall. Level 1+ skins take 5% less Storm damage. Their fight damage is 1.2× at
-            level 1, 1.4× at level 2, 1.6× at level 3, 1.8× at level 4, and 2× at level 5. Level 4+
-            skins take 5% less fight damage.
+            XP if they fall. Level 1+ skins take 5% less Storm damage. Fight damage gains 0.1× per
+            level, from 1.1× at level 1 to 2× at level 10. Level 4+ skins take 5% less fight damage.
           </li>
           <li>
             <strong>Shop</strong> — Trail upgrades cover storm and fight resist, daily runs, payouts,
@@ -385,6 +399,7 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             ends. A Port-a-Fort blocks enemy attacks for 3 actions, and a Port-a-Bunker for 2. Each
             action spends one, and whatever is left comes down when the fight ends. A Boogie Bomb makes the enemy dance
             for 2 rounds (they deal no damage); each squad member has a 10% chance to dance too.
+            Airbending is a 10-charge rift. Using it pulls the squad out of a fight immediately.
             A Bush still makes you harder to spot, and it also blocks one sniper shot, then it's
             used up. A Kneecapper stays out of loot until you kill 20 enemies in one Trail match.
             Sweats, turbo sweats, bots, and players all count. A Kneecapper is a Leekcapper 10% of
@@ -404,8 +419,13 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             whole living squad piles in. Random deaths hit the lobby
             every turn. Early on those are usually bots, and sweats almost never drop until the
             lobby is thin. Off-screen, bots are killed by players or sweats. Players and sweats are
-            killed by sweats. Some of those deaths are in the Storm instead. Squads that already lost
-            someone die faster. Third-partying puts both
+            killed by sweats. Some of those deaths are in the Storm instead. The number of players
+            picked off each turn stays the same. A squad that already lost someone is more likely to
+            lose another, and a solo is much more likely to be the one who dies than someone in a duo,
+            trio, or full squad. That starts from the first turn. A bot who is still with a full squad
+            is more likely to die than a solo player or a solo sweat. Other bots and players get picked
+            off harder than sweats. Solos are not cleared all at once, but fewer of them are left by the
+            final 10. Third-partying puts both
             full squads on screen. Each round you pick a side to shoot. Their health bar is one
             chunk per living player, and emptying a chunk kills that player even if you flee.
             Those squads also shoot each other.
@@ -414,7 +434,8 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             <strong>Choice events</strong> — between turns you may get a decision: check a noisy
             bush (loot or a camping solo), answer a solo teaming wave (free elim, or 70% item / 30%
             betrayal — teaming stops in the final 10), crack a locked vault (2 turns for a guaranteed
-            rare while the Storm moves), jump a sky rift (closer to zone or dropped in danger), or
+            rare; the Storm hits once on each of those turns, not the turn you start), jump a sky rift
+            (closer to zone or dropped in danger), or
             hop in a car (70% massive ambush on the next squad and farther from the Storm, 30%
             explosion for 100 damage each).
           </li>
@@ -431,8 +452,10 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
           <li>
             <strong>Final 10</strong> — once 10 players are left, other squads still lose players, but
             much more slowly, until one other squad is left besides yours. The largest squad, usually
-            sweats, only has a 2% chance to lose a player on those drops. Teaming offers stop. They
-            also go down if you attack them, or if they ambush you and you win the fight. Ambushes
+            sweats, only has a 2% chance to lose a player on those drops. Teaming offers stop, and
+            third-party fights stop too. Most solos have already been picked off, so you usually meet
+            whoever is left in a duo, trio, or squad. Other squads
+            still go down if you attack them, or if they ambush you and you win the fight. Ambushes
             jump sharply for looting and resting. Booking it is a guaranteed ambush, unless a Launch
             Pad flies you over it, and anyone you run into usually shoots first. Safer route still
             only takes the Storm tick.
@@ -478,7 +501,10 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             <strong>Level 4+</strong> — +2 dice total
           </li>
           <li>
-            <strong>Level 5</strong> — +3 dice total
+            <strong>Level 5+</strong> — +3 dice total
+          </li>
+          <li>
+            <strong>Level 10</strong> — +4 dice total
           </li>
         </ul>
         <p>Higher levels also set a floor on each d100 in Simulate / Betting. A roll under that floor is discarded and rolled again:</p>
@@ -490,7 +516,7 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             <strong>Level 3+</strong> — reroll 1–10
           </li>
           <li>
-            <strong>Level 5</strong> — reroll 1–20
+            <strong>Level 5+</strong> — reroll 1–20
           </li>
         </ul>
         <p>Battle Bus Trail bonuses also scale with skin level:</p>
@@ -499,19 +525,17 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             <strong>Level 1+</strong> — take 5% less Storm damage
           </li>
           <li>
-            <strong>Level 1</strong> — deal 1.2× damage
+            <strong>Each level</strong> — deal 0.1× more fight damage, from 1.1× at level 1 to 2× at
+            level 10
           </li>
           <li>
-            <strong>Level 2</strong> — deal 1.4× damage
+            <strong>Level 4+</strong> — take 5% less damage from fights
           </li>
           <li>
-            <strong>Level 3</strong> — deal 1.6× damage
+            <strong>Level 5+</strong> — gold border
           </li>
           <li>
-            <strong>Level 4</strong> — deal 1.8× damage, and take 5% less damage from fights
-          </li>
-          <li>
-            <strong>Level 5</strong> — deal 2× damage
+            <strong>Level 10</strong> — rainbow border
           </li>
         </ul>
         <p>Check a skin’s level and XP in the Skin Catalogue.</p>
@@ -548,7 +572,8 @@ function DeleteAllDataConfirm({ onConfirm, onCancel }) {
         <h2 id="delete-all-data-title">Are you sure?</h2>
         <p>
           This permanently deletes everything: discovered skins, weebucks, shop unlocks, sidekicks,
-          achievements, skin levels, Betting saves, and resets hangman attempts and daily betting runs.
+          loading screens, achievements, skin levels, Betting saves, and resets hangman attempts and
+          daily betting runs.
         </p>
         <div className="modal-actions">
           <button type="button" className="secondary-button" onClick={onCancel}>

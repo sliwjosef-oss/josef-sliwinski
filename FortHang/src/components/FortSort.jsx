@@ -68,7 +68,9 @@ import {
   hasSuperBetExtraLifeUnlock,
   sidekickAsEntrant,
   getDiceRollMs,
+  grantRandomLoadingScreen,
   lockBetSkins,
+  revokeLoadingScreen,
   spendBettingRun,
   unlockBetSkins,
 } from '../utils/economy';
@@ -77,7 +79,6 @@ import { isSkinGuessed } from '../utils/progress';
 import { groupOutfitsBySeason, sortOutfitsByNumber } from '../utils/seasonSort';
 import { groupOutfitsBySeries } from '../utils/seriesSort';
 import {
-  MAX_SKIN_LEVEL,
   awardPlacementXp,
   getLevelBonusDice,
   getMinRollForLevel,
@@ -86,6 +87,7 @@ import {
   levelFromXp,
   placementXp,
   saveSkinLevels,
+  skinLevelFrameClass,
   sortOutfitsByLevel,
   xpProgress,
 } from '../utils/skinLevels';
@@ -891,9 +893,7 @@ function SelectScreen({
       <button
         key={outfit.id}
         type="button"
-        className={`catalogue-card fort-sort-pick ${owned ? 'revealed' : 'unowned'} ${
-          level >= MAX_SKIN_LEVEL ? 'level-max' : ''
-        } ${
+        className={`catalogue-card fort-sort-pick ${owned ? 'revealed' : 'unowned'} ${skinLevelFrameClass(level)} ${
           isBetting
             ? `${isStar ? 'is-star-bet' : ''} ${isBoost ? 'is-boost-bet' : ''} ${locked ? 'is-locked' : ''}`
             : selected
@@ -1141,6 +1141,7 @@ export default function FortSort({
   skinLevels = {},
   onSkinLevelsChange,
   onHoldAchievements = null,
+  loadingScreens = [],
   onBack,
 }) {
   const sidekickBetting = hasAchievement('sidekicks-50');
@@ -1509,6 +1510,7 @@ export default function FortSort({
         rerollsUsed: 0,
         championBonusPaid: false,
         xpAwarded: false,
+        loadingScreenAwardedId: null,
         extraLifeById: hasSuperBetExtraLifeUnlock(lockedEconomy)
           ? Object.fromEntries(stars.map((id) => [id, true]))
           : {},
@@ -1535,6 +1537,7 @@ export default function FortSort({
         rerollsUsed: 0,
         championBonusPaid: false,
         xpAwarded: false,
+        loadingScreenAwardedId: null,
         extraLifeById: {},
         bracket: null,
       };
@@ -1591,13 +1594,15 @@ export default function FortSort({
 
   const applySimResult = (result, nextExtraLifeById = null, source = null) => {
     const run = source?.tournament ?? tournament;
-    const economyState = source?.economy ?? economy;
+    let economyState = source?.economy ?? economy;
     const levelState = source?.skinLevels ?? skinLevels;
     if (!run || !result) return;
     let pointsGain = 0;
     let championBonusPaid = !!run.championBonusPaid;
     let xpAwarded = !!run.xpAwarded;
+    let loadingScreenAwardedId = run.loadingScreenAwardedId || null;
     let bettingNote = null;
+    const statusNotes = [];
     const extraLifeById =
       nextExtraLifeById != null ? { ...nextExtraLifeById } : { ...(run.extraLifeById ?? {}) };
     if (run.betting) {
@@ -1640,9 +1645,22 @@ export default function FortSort({
         onSkinLevelsChange?.(xpResult.levels);
         const totalXp = xpResult.gained.reduce((sum, entry) => sum + entry.amount, 0);
         if (totalXp > 0) {
-          setStatus(`Betting XP awarded: +${totalXp} across your selected skins.`);
+          statusNotes.push(`Betting XP awarded: +${totalXp} across your selected skins.`);
         }
         xpAwarded = true;
+        if (
+          nextState.champion &&
+          betIdSet.has(nextState.champion) &&
+          !loadingScreenAwardedId &&
+          loadingScreens.length
+        ) {
+          const grant = grantRandomLoadingScreen(loadingScreens, economyState);
+          economyState = grant.economy;
+          if (grant.screen) {
+            loadingScreenAwardedId = grant.screen.id;
+            statusNotes.push(`Loading screen unlocked: ${grant.screen.name}.`);
+          }
+        }
       }
       const gf1 = nextState.outcomes?.get('GF1');
       const gf2 = nextState.outcomes?.get('GF2');
@@ -1666,11 +1684,13 @@ export default function FortSort({
       pointsEarned: (run.pointsEarned ?? 0) + pointsGain,
       championBonusPaid,
       xpAwarded,
+      loadingScreenAwardedId,
       extraLifeById,
     };
     setTournament(next);
     persistTournament(next);
     setFollowPage(true);
+    if (statusNotes.length) setStatus(statusNotes.join(' '));
   };
 
   const withExtraLives = () => ({ ...(tournament.extraLifeById ?? {}) });
@@ -1714,6 +1734,7 @@ export default function FortSort({
     let pointsEarned = tournament.pointsEarned ?? 0;
     let championBonusPaid = !!tournament.championBonusPaid;
     let xpAwarded = !!tournament.xpAwarded;
+    let loadingScreenAwardedId = tournament.loadingScreenAwardedId || null;
     let economyState = economy;
     let levelState = skinLevels;
     let refund = 0;
@@ -1737,6 +1758,10 @@ export default function FortSort({
             }) * (tournament.hardMode ? HARD_MODE_PAYOUT_MULT : 1);
           championBonusPaid = false;
         }
+        if (loadingScreenAwardedId) {
+          economyState = revokeLoadingScreen(loadingScreenAwardedId, economyState);
+          loadingScreenAwardedId = null;
+        }
         if (xpAwarded && standings?.placeById) {
           const stars = new Set(tournament.starBetIds ?? []);
           const nextLevels = { ...skinLevels };
@@ -1757,7 +1782,7 @@ export default function FortSort({
 
     if (refund > 0) {
       pointsEarned = Math.max(0, pointsEarned - refund);
-      economyState = addPoints(-refund, economy);
+      economyState = addPoints(-refund, economyState);
     }
 
     const lives = { ...(tournament.extraLifeById ?? {}) };
@@ -1770,6 +1795,7 @@ export default function FortSort({
       pointsEarned,
       championBonusPaid,
       xpAwarded,
+      loadingScreenAwardedId,
       extraLifeById: { ...lives },
       rerollsUsed: used + 1,
     };
@@ -2040,6 +2066,9 @@ export default function FortSort({
     const betIds = [...(tournament.starBetIds ?? []), ...(tournament.boostBetIds ?? [])];
     let nextEconomy = economy;
     if (earned > 0) nextEconomy = addPoints(-earned, nextEconomy);
+    if (tournament.loadingScreenAwardedId) {
+      nextEconomy = revokeLoadingScreen(tournament.loadingScreenAwardedId, nextEconomy);
+    }
     if (tournament.betting && betIds.length) nextEconomy = unlockBetSkins(betIds, nextEconomy);
     if (nextEconomy !== economy) onEconomyChange(nextEconomy);
 

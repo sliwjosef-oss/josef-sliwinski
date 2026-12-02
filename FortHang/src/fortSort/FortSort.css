@@ -2038,6 +2038,27 @@
     0 0 14px rgba(250, 204, 21, 0.4);
 }
 
+.fort-sort .fort-sort-pick.level-rainbow {
+  border: 2px solid transparent;
+  background-image:
+    linear-gradient(#1e293b, #1e293b),
+    linear-gradient(90deg, #f43f5e, #fb923c, #facc15, #4ade80, #22d3ee, #818cf8, #e879f9, #f43f5e);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  background-size: 100% 100%, 200% 100%;
+  animation: skin-rainbow-slide 2.8s linear infinite;
+  box-shadow: 0 0 16px rgba(232, 121, 249, 0.45);
+}
+
+@keyframes skin-rainbow-slide {
+  from {
+    background-position: 0 0, 0% 0;
+  }
+  to {
+    background-position: 0 0, 100% 0;
+  }
+}
+
 .fort-sort .skin-level-badge {
   margin: 0;
   font-size: 0.7rem;
@@ -2367,7 +2388,9 @@
 }
 
 .trail-dance-tag,
-.trail-squad-dance {
+.trail-squad-dance,
+.trail-squad-afk,
+.trail-squad-lag {
   margin: 0;
   padding: 0 0.28rem;
   border-radius: 999px;
@@ -2377,6 +2400,34 @@
   font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;
+}
+
+.trail-squad-statuses {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.12rem;
+  margin: 0;
+}
+
+.trail-squad-afk {
+  background: #475569;
+}
+
+.trail-squad-lag {
+  background: #c2410c;
+}
+
+.trail-crown {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  font-size: 0.72rem;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 1px 2px #000;
 }
 
 .trail-enemy-bar {

@@ -36,7 +36,7 @@ export default function CollectionCompleteScreen({
         </button>
         {onOpenSidekicks ? (
           <button type="button" className="secondary-button" onClick={onOpenSidekicks}>
-            Sidekick Catalogue
+            Other Catalogues
           </button>
         ) : null}
         {onOpenTrail ? (

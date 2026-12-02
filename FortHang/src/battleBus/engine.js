@@ -335,6 +335,8 @@ export async function playTrailMatch({
     vaultTurns: 0,
     kegTurns: 0,
     skipStormTick: false,
+    leader: partyNames[0] || names[0] || null,
+    lag: {},
     bonusWeebucks: 0,
     turn: 1,
     afk: {},
@@ -372,7 +374,9 @@ export async function playTrailMatch({
           maxHp: member ? member.maxHp : startHpFor(name),
           shield: member ? member.shield : 0,
           alive: Boolean(member),
+          leader: Boolean(member) && name === S.leader,
           afkTurns: S.afk[name] || 0,
+          lagRounds: S.lag[name] || 0,
           dancingRounds: member && S.dancers.has(name) && S.boogieRounds > 0 ? S.boogieRounds : 0,
         };
       }),
@@ -388,6 +392,64 @@ export async function playTrailMatch({
   };
   const chance = (table) => table[phaseIndex()] + S.damage / 1500;
   const activeMembers = () => Object.keys(S.squad).filter((m) => !S.afk[m]);
+  const hurtThisTurn = new Set();
+  const outgoingDamage = (name, amount) =>
+    S.lag[name] ? Math.max(1, Math.floor(amount * 0.5)) : amount;
+  const lagNote = (name) => (S.lag[name] ? ' (lagging)' : '');
+  const itemUser = () => {
+    const ready = activeMembers();
+    if (!ready.length) return null;
+    if (S.leader && ready.includes(S.leader)) return S.leader;
+    return ready[0];
+  };
+  const passCrown = (fromName) => {
+    if (S.leader !== fromName) return;
+    const pool = Object.keys(S.squad).filter((name) => name !== fromName);
+    S.leader = pool.length ? pick(pool) : null;
+    if (S.leader) log(`${S.leader} takes the crown and uses the squad's items now.`);
+  };
+  const noteDamage = (name) => {
+    const member = S.squad[name];
+    if (!member || member.hp <= 0) return;
+    hurtThisTurn.add(name);
+    if (S.lag[name]) {
+      S.lag[name] = 3;
+      if (rand() < 0.3) {
+        member.hp = 0;
+        member.shield = 0;
+        S.lastHit[name] = 'a game crash';
+        log(`${name} was lagging, took another hit, and their game crashed!`);
+      }
+      emitSquad();
+      return;
+    }
+    if (rand() < 0.01) {
+      S.lag[name] = 3;
+      log(
+        `${name} is lagging! They deal half damage until they go 3 rounds without taking damage.`,
+      );
+      emitSquad();
+    }
+  };
+  const lagTick = () => {
+    let changed = false;
+    for (const name of Object.keys(S.lag)) {
+      if (!S.squad[name]) {
+        delete S.lag[name];
+        changed = true;
+        continue;
+      }
+      if (hurtThisTurn.has(name)) continue;
+      S.lag[name] -= 1;
+      changed = true;
+      if (S.lag[name] <= 0) {
+        delete S.lag[name];
+        log(`${name} stops lagging.`);
+      }
+    }
+    hurtThisTurn.clear();
+    if (changed) emitSquad();
+  };
   const has = (item) => (S.inventory[item] || 0) > 0;
   const useItem = (item) => {
     S.inventory[item] -= 1;
@@ -589,6 +651,7 @@ export async function playTrailMatch({
     if (cause === 'a solo player') return 'solo';
     if (cause === 'fall damage') return 'fall';
     if (cause === 'the Buggy Bomb') return 'buggy';
+    if (cause === 'a game crash') return 'crash';
     return 'squad';
   };
 
@@ -627,6 +690,7 @@ export async function playTrailMatch({
       log(`${name} took ${reduced} damage (${absorbed} shield, ${reduced - absorbed} HP)${note}`);
     }
     emitSquad();
+    if (reduced > 0) noteDamage(name);
   };
 
   /** Living encounter members each fire a share of the squad's damage. Dead members stop shooting. */
@@ -679,6 +743,7 @@ export async function playTrailMatch({
     S.squad[name].hp -= reduced;
     S.damage += Math.floor(reduced / 4);
     emitSquad();
+    if (reduced > 0) noteDamage(name);
   };
 
   const sniperHit = (name) => {
@@ -696,6 +761,7 @@ export async function playTrailMatch({
     S.lastHit[name] = 'a sniper';
     if (outcome === 'shield') {
       log(`A sniper shot ${name}! Their shield shattered, but they're alive.`);
+      noteDamage(name);
     } else {
       log(`A sniper eliminated ${name} instantly — no shield to stop it!`);
     }
@@ -755,6 +821,8 @@ export async function playTrailMatch({
       });
       delete S.squad[name];
       delete S.afk[name];
+      delete S.lag[name];
+      passCrown(name);
       syncPlayersLeft();
     }
     return true;
@@ -1012,9 +1080,12 @@ export async function playTrailMatch({
         log(`${m} used ${aOrAn(weapon)} ${weapon} and missed!`);
         continue;
       }
-      const dmg = bigHeadOut(Math.floor(randInt(lo, hi) * mult * damageMultFor(m)));
+      const dmg = outgoingDamage(
+        m,
+        bigHeadOut(Math.floor(randInt(lo, hi) * mult * damageMultFor(m))),
+      );
       total += dmg;
-      log(`${m} used ${aOrAn(weapon)} ${weapon} and dealt ${dmg} damage.`);
+      log(`${m} used ${aOrAn(weapon)} ${weapon} and dealt ${dmg} damage.${lagNote(m)}`);
     }
     return total;
   };
@@ -1133,8 +1204,8 @@ export async function playTrailMatch({
         rolled *= d.vs_sweats;
         log("It's extra effective against sweats!");
       }
-      dmg = bigHeadOut(Math.floor(rolled * damageMultFor(user)));
-      log(`${user} ${d.text} ${pickItem} and dealt ${dmg} damage.`);
+      dmg = outgoingDamage(user, bigHeadOut(Math.floor(rolled * damageMultFor(user))));
+      log(`${user} ${d.text} ${pickItem} and dealt ${dmg} damage.${lagNote(user)}`);
     } else if (d.turret) {
       S.turretRounds = d.turret;
       log(`${user} ${d.text} ${pickItem}! It will fire on its own for ${d.turret} rounds.`);
@@ -1278,6 +1349,7 @@ export async function playTrailMatch({
       if (name === survivor) {
         member.hp = 1;
         member.shield = 0;
+        noteDamage(name);
       } else {
         member.hp = 0;
         member.shield = 0;
@@ -1345,7 +1417,10 @@ export async function playTrailMatch({
       log("Couldn't tell which item you picked.");
       return ['cancel', 0];
     }
-    const user = activeMembers()[0];
+    const user = itemUser();
+    if (S.leader && user && user !== S.leader) {
+      log(`${S.leader} is AFK, so ${user} uses the item.`);
+    }
     if (pickItem === 'Infinity Blade') {
       log(`The Infinity Blade wipes out the ${enemy} without a scratch!`);
       useMulti('Infinity Blade');
@@ -1394,8 +1469,11 @@ export async function playTrailMatch({
     }
     useItem(pickItem);
     if (DAMAGE_ITEMS[pickItem]) {
-      let dmg = bigHeadOut(Math.floor(randInt(...DAMAGE_ITEMS[pickItem]) * damageMultFor(user)));
-      log(`${user} used a ${pickItem} and dealt ${dmg} damage. BOOM!`);
+      let dmg = outgoingDamage(
+        user,
+        bigHeadOut(Math.floor(randInt(...DAMAGE_ITEMS[pickItem]) * damageMultFor(user))),
+      );
+      log(`${user} used a ${pickItem} and dealt ${dmg} damage.${lagNote(user)} BOOM!`);
       dmg += explosionCatch(enemy);
       return ['used', dmg];
     }
@@ -1420,8 +1498,9 @@ export async function playTrailMatch({
       return 0;
     }
     const who = S.shockUser;
-    const rolled = bigHeadOut(
-      Math.floor(randInt(...ARC_LIGHTNING_DAMAGE) * (who ? damageMultFor(who) : 1)),
+    const rolled = outgoingDamage(
+      who,
+      bigHeadOut(Math.floor(randInt(...ARC_LIGHTNING_DAMAGE) * (who ? damageMultFor(who) : 1))),
     );
     S.shockLeft -= 1;
     log(`${who}'s lightning shocks them for ${rolled}!`);
@@ -2202,24 +2281,27 @@ export async function playTrailMatch({
     const finalCircle = inFinalCircle();
     const odds = finalCircle ? Math.max(ambushOdds, 0.9) : ambushOdds;
     const roll = rand();
-    const soloChance = finalCircle ? 0.45 : 0.2;
-    const thirdPartyChance = finalCircle ? 0.05 : 0.15;
+    const soloChance = finalCircle ? 0.08 : 0.2;
+    const thirdPartyChance = finalCircle ? 0 : 0.15;
     if (roll < thirdPartyChance) {
       const fight = describeSquadFight();
       if (!fight) return;
       const [text, a, b, squadA, squadB, membersA, membersB] = fight;
       await thirdParty(text, a, b, squadA, squadB, membersA, membersB);
-    } else if (roll < thirdPartyChance + soloChance) {
-      const described = describeSolo();
-      if (!described) return;
-      const [text, enemy] = described;
-      await engage(text, enemy, odds);
-    } else {
-      const described = describeSquad();
-      if (!described) return;
-      const [text, enemy] = described;
-      await engage(text, enemy, odds);
+      return;
     }
+    if (roll < thirdPartyChance + soloChance) {
+      const described = describeSolo();
+      if (described) {
+        const [text, enemy] = described;
+        await engage(text, enemy, odds);
+        return;
+      }
+    }
+    const described = describeSquad();
+    if (!described) return;
+    const [text, enemy] = described;
+    await engage(text, enemy, odds);
   };
 
   const bossEncounter = async () => {
@@ -2262,6 +2344,7 @@ export async function playTrailMatch({
         S.damage += Math.floor(dmg / 4);
         const line = `[SQUAD] ${m} ${pick(FALL_REASONS)} and took ${dmg} fall damage.`;
         log(line);
+        if (dmg > 0) noteDamage(m);
         showMemberEvent(m, line);
         emitSquad();
       }
@@ -2341,6 +2424,7 @@ export async function playTrailMatch({
       return;
     }
     S.vaultTurns = 2;
+    S.skipStormTick = true;
     log('You start working the lock. You will not be able to act for the next 2 turns.');
   };
 
@@ -2496,6 +2580,7 @@ export async function playTrailMatch({
       afkTick();
       S.turn += 1;
       if (!Object.keys(S.squad).length) return;
+      lagTick();
       if (rivalsLeft() <= 0) {
         log('While you were fishing, everyone else got wiped.');
         return;
@@ -2876,7 +2961,11 @@ export async function playTrailMatch({
     }
     S.skipStormTick = false;
     if (S.stormDistance >= 2 && S.fortressTurns <= 0 && !has('Rift-To-Go')) {
-      log('The Shield Keg was just tapped, so the Storm does not hit this turn.');
+      log(
+        S.vaultTurns > 0
+          ? 'You just started on the vault, so the Storm does not hit this turn.'
+          : 'The Shield Keg was just tapped, so the Storm does not hit this turn.',
+      );
     }
   };
 
@@ -2889,6 +2978,7 @@ export async function playTrailMatch({
       ? `Your squad: ${partyNames.join(', ')} + sidekick ${sidekick} (*)`
       : `Your squad: ${partyNames.join(', ')} (no sidekick)`,
   );
+  if (S.leader) log(`${S.leader} wears the crown and uses the squad's items.`);
   for (const name of partyNames) {
     const mult = damageMultFor(name);
     if (mult > 1) log(`${name} deals ${formatDamageMult(mult)} damage (skin level).`);
@@ -3010,12 +3100,14 @@ export async function playTrailMatch({
       await removeEliminated();
       overdriveHeal();
       afkTick();
+      lagTick();
     } else if (squadAlive()) {
       stormShrinkCheck();
       applyStormTick();
       await removeEliminated();
       overdriveHeal();
       afkTick();
+      lagTick();
     }
     if (shouldWin()) {
       declareVictory();
