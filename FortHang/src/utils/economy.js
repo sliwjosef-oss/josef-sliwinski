@@ -845,7 +845,9 @@ export const MUSIC_SHOP_IDS = [
   'when-the-sky-cracks',
   'flat-tires-and-final-circles',
   'welcome-home-flakey',
-  'panic-on-the-dance-floor',
+  'where-the-seven-fell',
+  'order-control-discipline',
+  'where-sovereign-skies-collide',
 ];
 
 /** Songs that used to be sold, kept if already purchased, now earned from achievements. */
@@ -853,6 +855,7 @@ const LEGACY_OWNED_MUSIC_IDS = [
   'a-blade-of-frozen-fire',
   'perfect-despair',
   'seamuss-forbidden-fork',
+  'panic-on-the-dance-floor',
 ];
 
 function read() {

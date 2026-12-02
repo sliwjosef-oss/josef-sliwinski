@@ -85,6 +85,37 @@
   background: rgba(34, 211, 238, 0.12);
 }
 
+.music-song-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.45rem;
+}
+
+.music-song-row .music-song {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.music-playlist-toggle {
+  flex: 0 0 auto;
+  min-width: 64px;
+  padding: 0.75rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(20, 24, 48, 0.85);
+  color: #94a3b8;
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.music-playlist-toggle.is-on {
+  color: #67e8f9;
+  border-color: rgba(34, 211, 238, 0.7);
+  background: rgba(34, 211, 238, 0.12);
+}
+
 .hangman-game--menu .action-panel {
   gap: 0.65rem;
 }

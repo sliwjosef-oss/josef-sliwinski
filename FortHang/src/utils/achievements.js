@@ -130,6 +130,20 @@ function applyReward(achievement, economy, sidekicks) {
   return { economy: next, icon };
 }
 
+function grantUnlockedMusicTracks() {
+  const state = ensureState();
+  let granted = false;
+  for (const achievement of ACHIEVEMENTS) {
+    const trackId = achievement.reward?.type === 'music' ? achievement.reward.trackId : null;
+    if (!trackId || !state.unlocked.includes(achievement.id)) continue;
+    if (state.musicIds.includes(trackId)) continue;
+    state.musicIds.push(trackId);
+    granted = true;
+  }
+  if (granted) saveAchievementState(state);
+  return granted;
+}
+
 function grantUnlockedSidekicks(economy, sidekicks) {
   if (!sidekicks?.length) return { economy, granted: false };
   const state = ensureState();
@@ -205,6 +219,7 @@ export function checkAchievements(extra = {}) {
         unlockedNow.push(popupPayload(achievement, applied.icon));
       }
     }
+    grantUnlockedMusicTracks();
     const repaired = grantUnlockedSidekicks(economy, extra.sidekicks);
     economy = repaired.economy;
     if (unlockedNow.length || repaired.granted) {

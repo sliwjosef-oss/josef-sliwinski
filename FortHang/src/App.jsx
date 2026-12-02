@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { playMenuMusic, setMenuShuffle, setMenuTrack, setOwnedMusicIds } from './audio/menuMusic';
+import { playMenuMusic, resetMenuPlayback, setMenuTrack, setOwnedMusicIds } from './audio/menuMusic';
 import AchievementPopup from './components/AchievementPopup';
 import AchievementsScreen from './components/AchievementsScreen';
 import BattleBusTrail from './components/BattleBusTrail';
@@ -156,7 +156,7 @@ function App() {
     setSkinLevels(clearSkinLevels());
     setEconomy(resetEconomy());
     clearAchievementState();
-    setMenuShuffle(false);
+    resetMenuPlayback();
     setAchievementQueue([]);
     clearAllFortSortData();
   }, []);

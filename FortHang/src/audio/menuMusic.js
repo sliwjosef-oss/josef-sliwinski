@@ -1,9 +1,9 @@
-import { hasAchievement, unlockedMusicIds } from '../utils/achievementStore';
+import { unlockedMusicIds } from '../utils/achievementStore';
 
 const TRACK_STORAGE_KEY = 'fort-hang-menu-track';
 const MUTE_STORAGE_KEY = 'fort-hang-menu-muted';
 const SHUFFLE_STORAGE_KEY = 'fort-hang-menu-shuffle';
-const SHUFFLE_ACHIEVEMENT_ID = 'music-20';
+const PLAYLIST_OFF_KEY = 'fort-hang-menu-playlist-off';
 
 export const MENU_TRACKS = [
   {
@@ -161,6 +161,21 @@ export const MENU_TRACKS = [
     label: 'Panic on the Dance Floor',
     file: 'Panic_on_the_Dance_Floor.mp3',
   },
+  {
+    id: 'where-the-seven-fell',
+    label: 'Where the Seven Fell',
+    file: 'Where_the_Seven_Fell.mp3',
+  },
+  {
+    id: 'order-control-discipline',
+    label: 'Order Control Discipline',
+    file: 'Order_Control_Discipline.mp3',
+  },
+  {
+    id: 'where-sovereign-skies-collide',
+    label: 'Where Sovereign Skies Collide',
+    file: 'Where_Sovereign_Skies_Collide.mp3',
+  },
 ];
 
 let audio = null;
@@ -191,9 +206,18 @@ function readStoredMuted() {
 
 function readStoredShuffle() {
   try {
-    return localStorage.getItem(SHUFFLE_STORAGE_KEY) === '1' && hasAchievement(SHUFFLE_ACHIEVEMENT_ID);
+    return localStorage.getItem(SHUFFLE_STORAGE_KEY) === '1';
   } catch {
     return false;
+  }
+}
+
+function readExcluded() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PLAYLIST_OFF_KEY) || '[]');
+    return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : []);
+  } catch {
+    return new Set();
   }
 }
 
@@ -202,6 +226,7 @@ let muted = readStoredMuted();
 let shuffleOn = readStoredShuffle();
 let shuffleQueue = [];
 let shuffleStarted = false;
+const excludedFromPlaylist = readExcluded();
 const ownedMusicIds = new Set();
 const PREVIEW_SECONDS = 30;
 const PREVIEW_START_SECONDS = 20;
@@ -228,6 +253,23 @@ export function getSelectableTracks() {
 
 function ownedTrackIds() {
   return getSelectableTracks().map((track) => track.id);
+}
+
+function saveExcluded() {
+  try {
+    localStorage.setItem(PLAYLIST_OFF_KEY, JSON.stringify([...excludedFromPlaylist]));
+  } catch {
+    /* ignore private-mode storage failures */
+  }
+}
+
+/** Songs the playlist may draw from. Unchecked songs stay out until turned back on. */
+export function playlistTrackIds() {
+  return ownedTrackIds().filter((id) => !excludedFromPlaylist.has(id));
+}
+
+export function isTrackInPlaylist(id) {
+  return canPlayTrack(id) && !excludedFromPlaylist.has(id);
 }
 
 /** Free songs, shop purchases, and achievement songs, counted once. */
@@ -266,13 +308,13 @@ function switchToTrack(id) {
 }
 
 function queueNextPass() {
-  let order = shuffleIds(ownedTrackIds());
+  let order = shuffleIds(playlistTrackIds());
   if (order.length > 1 && order[0] === trackId) order.push(order.shift());
   shuffleQueue = order;
 }
 
 function primeRandomSetlist() {
-  let order = shuffleIds(ownedTrackIds());
+  let order = shuffleIds(playlistTrackIds());
   if (!order.length) return;
   if (order.length > 1 && order[0] === trackId) {
     const swap = 1 + Math.floor(Math.random() * (order.length - 1));
@@ -284,13 +326,57 @@ function primeRandomSetlist() {
 }
 
 function onShuffleEnded() {
-  if (!shuffleOn || !hasAchievement(SHUFFLE_ACHIEVEMENT_ID)) return;
-  while (shuffleQueue.length && !canPlayTrack(shuffleQueue[0])) shuffleQueue.shift();
+  if (!shuffleOn) return;
+  const allowed = new Set(playlistTrackIds());
+  shuffleQueue = shuffleQueue.filter((id) => allowed.has(id));
   if (!shuffleQueue.length) queueNextPass();
   const next = shuffleQueue.shift();
-  if (!next) return;
+  if (!next) {
+    wantsPlayback = false;
+    if (audio && !audio.paused) audio.pause();
+    syncPlaylistService();
+    notify();
+    return;
+  }
   switchToTrack(next);
-  if (!muted && blocks.size === 0 && !isPageHidden()) playMenuMusic();
+  if (!muted && blocks.size === 0) playMenuMusic();
+}
+
+function currentTrackLabel() {
+  return MENU_TRACKS.find((track) => track.id === trackId)?.label || 'FortHang';
+}
+
+function syncMediaSession() {
+  const session = navigator.mediaSession;
+  if (!session) return;
+  try {
+    if (!shuffleOn) {
+      session.playbackState = 'none';
+      return;
+    }
+    if (typeof MediaMetadata === 'function') {
+      session.metadata = new MediaMetadata({
+        title: currentTrackLabel(),
+        artist: 'FortHang',
+      });
+    }
+    session.playbackState = muted || blocks.size > 0 ? 'paused' : 'playing';
+  } catch {
+    /* Some WebViews reject media session updates. */
+  }
+}
+
+/** Ask the Android app to keep this playlist going with the screen off. */
+function syncPlaylistService() {
+  syncMediaSession();
+  const host = window.FortHangAudio;
+  if (!host || typeof host.setPlaylistPlayback !== 'function') return;
+  const active = shuffleOn && !muted && blocks.size === 0 && wantsPlayback && playlistTrackIds().length > 0;
+  try {
+    host.setPlaylistPlayback(active, currentTrackLabel());
+  } catch {
+    /* Desktop browsers have no native playlist service. */
+  }
 }
 
 export function isMenuShuffleOn() {
@@ -298,7 +384,6 @@ export function isMenuShuffleOn() {
 }
 
 export function setMenuShuffle(next) {
-  if (next && !hasAchievement(SHUFFLE_ACHIEVEMENT_ID)) return;
   shuffleOn = Boolean(next);
   shuffleStarted = true;
   try {
@@ -306,17 +391,46 @@ export function setMenuShuffle(next) {
   } catch {
     /* ignore private-mode storage failures */
   }
+  if (audio) audio.__playWhileHidden = shuffleOn;
   if (!shuffleOn) {
     shuffleQueue = [];
     if (audio) {
       audio.loop = true;
       audio.onended = null;
     }
+    syncPlaylistService();
     notify();
     return;
   }
+  if (!playlistTrackIds().length) {
+    excludedFromPlaylist.clear();
+    saveExcluded();
+  }
   primeRandomSetlist();
   if (!muted && blocks.size === 0) playMenuMusic();
+  else syncPlaylistService();
+}
+
+export function setTrackInPlaylist(id, included) {
+  if (!canPlayTrack(id)) return;
+  if (included) excludedFromPlaylist.delete(id);
+  else excludedFromPlaylist.add(id);
+  saveExcluded();
+  if (!shuffleOn) {
+    notify();
+    return;
+  }
+  const allowed = new Set(playlistTrackIds());
+  shuffleQueue = shuffleQueue.filter((entry) => allowed.has(entry));
+  if (!included && trackId === id) onShuffleEnded();
+  else syncPlaylistService();
+  notify();
+}
+
+export function resetMenuPlayback() {
+  excludedFromPlaylist.clear();
+  saveExcluded();
+  setMenuShuffle(false);
 }
 
 export function getPreviewTrackId() {
@@ -373,14 +487,14 @@ export function bindPageAudio(element) {
   pageAudios.add(element);
   const play = element.play.bind(element);
   element.play = () => {
-    if (isPageHidden()) {
+    if (isPageHidden() && !element.__playWhileHidden) {
       element.__resumeOnVisible = true;
       return Promise.resolve();
     }
     const pending = play();
     if (pending?.then) {
       return pending.then((value) => {
-        if (isPageHidden()) {
+        if (isPageHidden() && !element.__playWhileHidden) {
           element.pause();
           element.__resumeOnVisible = true;
         }
@@ -410,6 +524,7 @@ function ensureAudio() {
 function stopMenuAudio() {
   wantsPlayback = false;
   releasePageAudio(audio);
+  syncPlaylistService();
 }
 
 export function getMenuTrackId() {
@@ -427,6 +542,10 @@ export function subscribeMenuMusic(listener) {
 
 export function setMenuTrack(id) {
   if (!canPlayTrack(id) || id === trackId) return;
+  if (shuffleOn && excludedFromPlaylist.has(id)) {
+    excludedFromPlaylist.delete(id);
+    saveExcluded();
+  }
   if (shuffleOn) shuffleQueue = shuffleQueue.filter((entry) => entry !== id);
   switchToTrack(id);
   if (!muted && blocks.size === 0) playMenuMusic();
@@ -452,22 +571,29 @@ export function playMenuMusic() {
     stopMenuAudio();
     return;
   }
-  if (shuffleOn && hasAchievement(SHUFFLE_ACHIEVEMENT_ID) && !shuffleStarted) {
+  if (shuffleOn && !shuffleStarted) {
     shuffleStarted = true;
     primeRandomSetlist();
   }
   wantsPlayback = true;
-  if (isPageHidden()) return;
+  const keepPlaying = shuffleOn && playlistTrackIds().length > 0;
+  if (isPageHidden() && !keepPlaying) return;
   const track = ensureAudio();
+  track.loop = !shuffleOn;
+  track.onended = shuffleOn ? onShuffleEnded : null;
+  track.__playWhileHidden = keepPlaying;
+  syncPlaylistService();
   const pending = track.play();
   if (!pending?.then) return;
   pending
     .then(() => {
-      if (!wantsPlayback || blocks.size > 0 || muted || isPageHidden()) {
+      const hiddenStop = isPageHidden() && !track.__playWhileHidden;
+      if (!wantsPlayback || blocks.size > 0 || muted || hiddenStop) {
         track.pause();
-        if (isPageHidden() && wantsPlayback && blocks.size === 0 && !muted) {
+        if (hiddenStop && wantsPlayback && blocks.size === 0 && !muted) {
           track.__resumeOnVisible = true;
         }
+        syncPlaylistService();
         return;
       }
       retries = 0;
@@ -476,7 +602,8 @@ export function playMenuMusic() {
       if (!wantsPlayback || blocks.size > 0 || muted || retries >= MAX_RETRIES) return;
       retries += 1;
       window.setTimeout(() => {
-        if (wantsPlayback && blocks.size === 0 && !muted && !isPageHidden() && audio?.paused) playMenuMusic();
+        const hidden = isPageHidden() && !audio?.__playWhileHidden;
+        if (wantsPlayback && blocks.size === 0 && !muted && !hidden && audio?.paused) playMenuMusic();
       }, 400);
     });
 }
@@ -484,6 +611,7 @@ export function playMenuMusic() {
 document.addEventListener('visibilitychange', () => {
   if (isPageHidden()) {
     for (const element of pageAudios) {
+      if (element.__playWhileHidden) continue;
       if (!element.paused && !element.ended) {
         element.pause();
         element.__resumeOnVisible = true;

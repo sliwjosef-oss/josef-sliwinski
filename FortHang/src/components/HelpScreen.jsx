@@ -165,13 +165,14 @@ export default function HelpScreen({ onBack, onDeleteAllData }) {
             Ends Tonight, Under Broken Skin, Heartbeat in the Arcade, Crates and the Stoop, One More
             Drop, Fists Clenched High, Gilded Iron Hymn, Thunder on the High Plateau, Before The
             Map Gets Old, Too Free To Belong, When the Sky Cracks, Flat Tires and Final Circles,
-            Welcome Home Flakey, and Panic on the Dance Floor each cost 500 weebucks. Preview starts 20 seconds into the song, fades in,
+            Welcome Home Flakey, Where the Seven Fell, Order Control Discipline, and Where Sovereign
+            Skies Collide each cost 500 weebucks. Preview starts 20 seconds into the song, fades in,
             and plays for 30 seconds. Concrete Pressure and
             Break the Perimeter are already in the lobby list. Other songs are unlocked through
-            Achievements.
-            {hasAchievement('music-20')
-              ? ' Randomized music sits at the top of the Music page. It shuffles every song you own into a setlist, and the next song starts when one finishes. Opening the app starts a new setlist.'
-              : ''}
+            Achievements. Owning 20 tracks unlocks Panic on the Dance Floor. Playlist sits at the
+            top of the Music page. Turn it on, then mark which unlocked songs can play. Those songs
+            shuffle, and the next one starts when a song finishes. Opening the app starts a new
+            setlist. Playlist playback keeps going with the phone screen off.
           </li>
         </ul>
         <p>Many upgrades unlock in tiers — buy the earlier one before the next appears as Available.</p>
